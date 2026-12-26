@@ -183,9 +183,9 @@ def cmd_show_scan(args):
     if not scan:
         console.print(f"[red]Scan {args.scan_id} was not found.[/red]")
         sys.exit(2)
-    console.print(Panel(f"Target: {scan.get('target') or scan.get('hostname')}\\n"
-                        f"Started: {scan.get('started_at') or scan.get('timestamp')}\\n"
-                        f"Status: {scan.get('status') or 'legacy'}\\n"
+    console.print(Panel(f"Target: {scan.get('target') or scan.get('hostname')}\n"
+                        f"Started: {scan.get('started_at') or scan.get('timestamp')}\n"
+                        f"Status: {scan.get('status') or 'legacy'}\n"
                         f"Summary: {scan.get('summary') or ''}", title=f"Scan {args.scan_id}"))
     table = Table(title="Findings")
     for name in ("ID", "Type", "Severity", "Status", "Verified", "Evidence"):
@@ -203,9 +203,9 @@ def cmd_compare(args):
     except ValueError as exc:
         console.print(f"[red]{exc}[/red]")
         sys.exit(2)
-    console.print(Panel(f"Comparison: scan {args.older} → scan {args.newer}\\n"
+    console.print(Panel(f"Comparison: scan {args.older} → scan {args.newer}\n"
                         f"New: {len(result['new'])} | Resolved: {len(result['resolved'])} | "
-                        f"Persistent: {len(result['persistent'])}\\n"
+                        f"Persistent: {len(result['persistent'])}\n"
                         f"Target changed: {'Yes' if result['target_changed'] else 'No'}"))
     for label, key in (("New findings", "new"), ("Resolved findings", "resolved")):
         table = Table(title=label)
