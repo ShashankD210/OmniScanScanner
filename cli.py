@@ -95,7 +95,7 @@ def cmd_scan(args):
             item["exploit_search"] = result
 
     if args.db:
-        db = DBManager()
+        db = DBManager(args.db_path)
         summary = f"{len(report['network'])} network findings, {len(report['web'])} web findings"
         scan_id = db.save_scan(target, summary, report)
         for item in report["network"]:
@@ -227,6 +227,7 @@ def build_parser():
     scan.add_argument("--json", action="store_true", help="Generate JSON report")
     scan.add_argument("--odf", action="store_true", help="Generate ODF (OpenDocument) report")
     scan.add_argument("--db", action="store_true", help="Save findings to SQLite database")
+    scan.add_argument("--db-path", default="vapt_vault.db", help="SQLite path for scan history and assets")
     scan.add_argument("--verify", action="store_true", help="Run exploit verification checks")
     scan.add_argument("--exploit-search", action="store_true", help="Search exploits via searchsploit")
     scan.add_argument("--cve-db", default="cve_database.db", help="Path to CVE database")
