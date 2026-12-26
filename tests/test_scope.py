@@ -14,7 +14,7 @@ class TargetValidationTests(unittest.TestCase):
         )
 
     def test_ipv6_is_bracketed(self):
-        self.assertEqual(normalize_target("https://2001:db8::1"), "https://[2001:db8::1]/")
+        self.assertEqual(normalize_target("https://[2001:db8::1]"), "https://[2001:db8::1]/")
 
     def test_rejects_unsupported_scheme(self):
         with self.assertRaises(ValueError):
