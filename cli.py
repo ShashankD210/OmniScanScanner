@@ -14,6 +14,7 @@ from omni_vapt.db import DBManager
 from omni_vapt.exploit import ExploitMatcher, ExploitVerifier
 from omni_vapt.report import ReportGenerator
 from omni_vapt.core import VaptCore
+from omni_vapt.scope import normalize_target, require_authorization
 
 console = Console()
 
@@ -57,17 +58,28 @@ def cmd_scan(args):
         console.print("[red]Target is required.[/red]")
         sys.exit(1)
 
+    try:
+        require_authorization(args.authorized)
+        target = normalize_target(target)
+    except (PermissionError, ValueError) as exc:
+        console.print(f"[red]{exc}[/red]")
+        sys.exit(2)
+
+    if not 1 <= args.request_timeout <= 30:
+        console.print("[red]--request-timeout must be between 1 and 30 seconds.[/red]")
+        sys.exit(2)
+
     console.print(f"[cyan][*][/cyan] Target: [bold]{target}[/bold]")
 
     cve_db = CVEDatabase(args.cve_db)
     console.print(f"[cyan][*][/cyan] Using CVE database: [bold]{args.cve_db}[/bold]")
 
-    vapt = VaptCore(target, cve_db)
+    vapt = VaptCore(target, cve_db, request_timeout=args.request_timeout, nmap_top_ports=args.nmap_top_ports)
     report = vapt.run_full_audit()
 
     if args.verify and report.get("web"):
         console.print("[yellow][!] Running live exploit verification on target sites...[/yellow]")
-        verifier = ExploitVerifier(report["web"])
+        verifier = ExploitVerifier(report["web"], timeout=args.request_timeout)
         verifier.run_checks()
 
     if args.exploit_search and report.get("network"):
@@ -149,6 +161,9 @@ def build_parser():
     scan.add_argument("--verify", action="store_true", help="Run exploit verification checks")
     scan.add_argument("--exploit-search", action="store_true", help="Search exploits via searchsploit")
     scan.add_argument("--cve-db", default="cve_database.db", help="Path to CVE database")
+    scan.add_argument("--authorized", action="store_true", help="Confirm you have explicit permission to actively scan this target")
+    scan.add_argument("--request-timeout", type=float, default=5, help="HTTP request timeout in seconds (1-30, default: 5)")
+    scan.add_argument("--nmap-top-ports", type=int, choices=(100, 1000), default=100, help="Number of common TCP ports to scan (default: 100)")
 
     cve = subparsers.add_parser("cve", help="CVE database operations")
     cve_sub = cve.add_subparsers(dest="cve_command", help="CVE subcommands")
