@@ -54,7 +54,7 @@ omni-vapt scan https://example.com --authorized --html --db --verify
 Alternative (without installing the package):
 
 ```bash
-python cli.py scan 127.0.0.1 --html --db --verify
+python cli.py scan 127.0.0.1 --authorized --html --db --verify
 ```
 
 ### CVE Database
