@@ -62,6 +62,14 @@ python cli.py scan 127.0.0.1 --authorized --html --db --verify
 ```bash
 omni-vapt cve stats
 omni-vapt cve search nginx 1.18.0
+
+# Enterprise scan history and asset inventory
+omni-vapt scan https://your-authorized-target.example --authorized --db
+omni-vapt history --limit 50
+omni-vapt history --target example
+omni-vapt assets
+omni-vapt show-scan 12
+omni-vapt compare 10 12
 ```
 
 ### Options
@@ -78,7 +86,12 @@ omni-vapt cve search nginx 1.18.0
 | `--html` | Generate HTML report |
 | `--json` | Generate JSON report |
 | `--odf` | Generate ODF (OpenDocument) report |
-| `--db` | Save findings to SQLite database |
+| `--db` | Save findings and scan history to SQLite database |
+| `--db-path PATH` | Select the scan-history database (default: `vapt_vault.db`) |
+| `history` | List saved scans, optionally filtered by target |
+| `assets` | List known assets and scan counts |
+| `show-scan ID` | Display a stored scan and its findings |
+| `compare OLD NEW` | Compare two scans and identify new, resolved, and persistent findings |
 | `--verify` | Run exploit verification checks |
 | `--exploit-search` | Query ExploitDB via searchsploit |
 | `cve stats` | Show CVE database statistics |
@@ -87,9 +100,15 @@ omni-vapt cve search nginx 1.18.0
 
 Active scans require the `--authorized` acknowledgement. Web requests do not follow redirects, HTTP timeouts are bounded, and the default Nmap profile scans the 100 most common TCP ports with a host timeout and reduced retry rate. Web content discovery uses a validated path list, defaults to a 250 ms delay, and is capped at 100 requests. Custom wordlists are newline-delimited; blank lines and comments beginning with `#` are ignored, and traversal segments (`.` and `..`), query strings, fragments, and control characters are rejected. Discovery records status and response metadata only; response bodies are not stored. HTTP 401/403 responses are reported as restricted rather than exposed. Use `--verify` only against systems you are authorized to test. Findings from product/version keyword matching are marked as potential until independently verified.
 
+## Enterprise scan management
+
+When `scan --db` is enabled, OmniScan records the target asset, scan timestamp, summary, report snapshot, and structured finding metadata in SQLite. Repeated scans update the same hostname-based asset inventory entry. Use `history`, `assets`, `show-scan`, and `compare` to review scan history and track changes. Existing databases are migrated additively; existing target, scan, and finding rows are retained.
+
+Scan comparison currently matches findings using their type, title, CVE identifier, and evidence text. A changed evidence string can therefore appear as a resolved finding plus a new finding; it is not yet a canonical vulnerability lifecycle engine.
+
 ## Outputs
 
-- `vapt_vault.db` — scan findings
+- `vapt_vault.db` — asset inventory, scan history, and findings
 - `cve_database.db` — CVE cache
 - `omni_vapt_report_YYYYMMDD_HHMMSS.html` — HTML report
 
