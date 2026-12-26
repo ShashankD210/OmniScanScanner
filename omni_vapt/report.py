@@ -74,7 +74,7 @@ class ReportGenerator:
         </body>
         </html>
         """
-        template = Template(html_layout)
+        template = Template(html_layout, autoescape=True)
         cve_stats = cve_db.get_db_stats() if cve_db else {}
         with open(path, "w") as f:
             f.write(template.render(
