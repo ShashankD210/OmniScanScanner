@@ -46,9 +46,9 @@ python -m pip install -e .
 Scan a target IP, hostname, or URL:
 
 ```bash
-omni-vapt scan 127.0.0.1
-omni-vapt scan 192.168.1.100 --html --db --verify
-omni-vapt scan https://example.com --html --db --verify
+omni-vapt scan 127.0.0.1 --authorized
+omni-vapt scan 192.168.1.100 --authorized --html --db --verify
+omni-vapt scan https://example.com --authorized --html --db --verify
 ```
 
 Alternative (without installing the package):
@@ -68,7 +68,10 @@ omni-vapt cve search nginx 1.18.0
 
 | Flag | Purpose |
 |------|---------|
-| `scan <target>` | Run vulnerability scan on URL or IP |
+| `scan <target>` | Run vulnerability scan on URL or IP (requires `--authorized`) |
+| `--authorized` | Explicitly confirm permission to actively scan the target |
+| `--request-timeout SECONDS` | HTTP timeout, from 1 to 30 seconds (default: 5) |
+| `--nmap-top-ports {100,1000}` | Limit network scan to the selected common TCP ports (default: 100) |
 | `--html` | Generate HTML report |
 | `--json` | Generate JSON report |
 | `--odf` | Generate ODF (OpenDocument) report |
@@ -78,6 +81,8 @@ omni-vapt cve search nginx 1.18.0
 | `cve stats` | Show CVE database statistics |
 | `cve search <product> [version]` | Search CVEs by product |
 | `--cve-db PATH` | Custom CVE database path |
+
+Active scans require the `--authorized` acknowledgement. Web requests do not follow redirects, HTTP timeouts are bounded, and the default Nmap profile scans the 100 most common TCP ports with a host timeout and reduced retry rate. Use `--verify` only against systems you are authorized to test. Findings from product/version keyword matching are marked as potential until independently verified.
 
 ## Outputs
 
