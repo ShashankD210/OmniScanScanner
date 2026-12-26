@@ -68,13 +68,19 @@ def cmd_scan(args):
     if not 1 <= args.request_timeout <= 30:
         console.print("[red]--request-timeout must be between 1 and 30 seconds.[/red]")
         sys.exit(2)
+    if not 0 <= args.request_delay <= 5:
+        console.print("[red]--request-delay must be between 0 and 5 seconds.[/red]")
+        sys.exit(2)
+    if not 1 <= args.max_paths <= 1000:
+        console.print("[red]--max-paths must be between 1 and 1000.[/red]")
+        sys.exit(2)
 
     console.print(f"[cyan][*][/cyan] Target: [bold]{target}[/bold]")
 
     cve_db = CVEDatabase(args.cve_db)
     console.print(f"[cyan][*][/cyan] Using CVE database: [bold]{args.cve_db}[/bold]")
 
-    vapt = VaptCore(target, cve_db, request_timeout=args.request_timeout, nmap_top_ports=args.nmap_top_ports)
+    vapt = VaptCore(target, cve_db, request_timeout=args.request_timeout, nmap_top_ports=args.nmap_top_ports, wordlist=args.wordlist, request_delay=args.request_delay, max_paths=args.max_paths)
     report = vapt.run_full_audit()
 
     if args.verify and report.get("web"):
@@ -164,6 +170,9 @@ def build_parser():
     scan.add_argument("--authorized", action="store_true", help="Confirm you have explicit permission to actively scan this target")
     scan.add_argument("--request-timeout", type=float, default=5, help="HTTP request timeout in seconds (1-30, default: 5)")
     scan.add_argument("--nmap-top-ports", type=int, choices=(100, 1000), default=100, help="Number of common TCP ports to scan (default: 100)")
+    scan.add_argument("--wordlist", help="Optional newline-delimited web path wordlist")
+    scan.add_argument("--request-delay", type=float, default=0.25, help="Delay between web discovery requests in seconds (0-5, default: 0.25)")
+    scan.add_argument("--max-paths", type=int, default=100, help="Maximum web paths to request (1-1000, default: 100)")
 
     cve = subparsers.add_parser("cve", help="CVE database operations")
     cve_sub = cve.add_subparsers(dest="cve_command", help="CVE subcommands")
