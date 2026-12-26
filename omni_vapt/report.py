@@ -1,5 +1,6 @@
 import json
 import zipfile
+from xml.sax.saxutils import escape as xml_escape
 from datetime import datetime, timezone
 
 from jinja2 import Template
@@ -49,12 +50,14 @@ class ReportGenerator:
                 <p>No network findings.</p>
             {% endif %}
 
-            <h2>Web Findings (Verified)</h2>
+            <h2>Web Findings</h2>
             {% if web %}
                 {% for item in web %}
-                <div class="verified">
+                <div class="finding">
                     <strong>URL:</strong> {{ item.url }} <br>
-                    <strong>Status:</strong> {{ item.evidence }}<br>
+                    <strong>Assessment:</strong> {{ item.finding_status|default('potential') }}<br>
+                    <strong>Verified:</strong> {{ 'Yes' if item.verified else 'No' }}<br>
+                    <strong>Evidence:</strong> {{ item.evidence }}<br>
                     <strong>Severity:</strong> <span class="{{ item.severity|lower }}">{{ item.severity }}</span>
                 </div>
                 {% endfor %}
@@ -74,7 +77,7 @@ class ReportGenerator:
         </body>
         </html>
         """
-        template = Template(html_layout)
+        template = Template(html_layout, autoescape=True)
         cve_stats = cve_db.get_db_stats() if cve_db else {}
         with open(path, "w") as f:
             f.write(template.render(
@@ -103,11 +106,11 @@ class ReportGenerator:
 
         network_rows = ""
         for item in scan_data.get("network", []):
-            network_rows += f"<text:p>{item.get('port', '')} | {item.get('service', '')} | {item.get('severity', 'medium')} | {item.get('vulns', '')}</text:p>"
+            network_rows += f"<text:p>{xml_escape(str(item.get('port', '')))} | {xml_escape(str(item.get('service', '')))} | {xml_escape(str(item.get('severity', 'medium')))} | {xml_escape(str(item.get('vulns', '')))}</text:p>"
 
         web_rows = ""
         for item in scan_data.get("web", []):
-            web_rows += f"<text:p>{item.get('url', '')} | {item.get('evidence', item.get('status', ''))} | {item.get('severity', 'high')}</text:p>"
+            web_rows += f"<text:p>{xml_escape(str(item.get('url', '')))} | {xml_escape(str(item.get('finding_status', 'potential')))} | Verified: {xml_escape(str(bool(item.get('verified', False))))} | {xml_escape(str(item.get('evidence', item.get('status', ''))))} | {xml_escape(str(item.get('severity', 'high')))}</text:p>"
 
         content_xml = f"""<?xml version="1.0" encoding="UTF-8"?>
 <office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
