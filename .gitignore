@@ -1,0 +1,32 @@
+# Python bytecode and test caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Virtual environments and packaging output
+.venv/
+venv/
+ENV/
+build/
+dist/
+*.egg-info/
+
+# Local scanner databases and generated reports
+*.db
+*.sqlite
+*.sqlite3
+omni_vapt_report_*.html
+omni_vapt_report_*.json
+omni_vapt_report_*.odt
+final_report.html
+final_report.json
+final_report.odt
+
+# Local secrets and environment configuration
+.env
+.env.*
+!.env.example
