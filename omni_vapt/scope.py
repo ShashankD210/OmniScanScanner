@@ -14,7 +14,14 @@ def normalize_target(value):
     if any(ch.isspace() for ch in value):
         raise ValueError("Target must not contain whitespace.")
 
-    candidate = value if "://" in value else f"http://{value}"
+    if "://" in value:
+        candidate = value
+    else:
+        try:
+            literal_ip = ipaddress.ip_address(value)
+            candidate = f"http://[{value}]" if literal_ip.version == 6 else f"http://{value}"
+        except ValueError:
+            candidate = f"http://{value}"
     parsed = urlsplit(candidate)
     if parsed.scheme.lower() not in {"http", "https"}:
         raise ValueError("Only http:// and https:// targets are supported.")
