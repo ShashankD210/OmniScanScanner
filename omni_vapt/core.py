@@ -5,13 +5,16 @@ from urllib.parse import urlparse
 from rich.console import Console
 
 from omni_vapt.cve import CVEDatabase
+from omni_vapt.scope import normalize_target
 
 console = Console()
 
 
 class VaptCore:
-    def __init__(self, target, cve_db=None):
-        self.target = target
+    def __init__(self, target, cve_db=None, request_timeout=5, nmap_top_ports=100):
+        self.target = normalize_target(target)
+        self.request_timeout = request_timeout
+        self.nmap_top_ports = nmap_top_ports
         self.cve_db = cve_db or CVEDatabase()
         self.report = {"network": [], "web": []}
 
@@ -39,7 +42,7 @@ class VaptCore:
         try:
             import nmap
             nm = nmap.PortScanner()
-            nm.scan(network_target, arguments='-sV')
+            nm.scan(network_target, arguments=f'-sV --top-ports {self.nmap_top_ports} --host-timeout 5m --max-retries 1 -T2')
         except Exception as exc:
             console.print(f"[red][!] nmap scan failed for {network_target}: {exc}[/red]")
             return
@@ -95,6 +98,8 @@ class VaptCore:
                     'vulns': cve_data,
                     'type': 'network_service',
                     'verified': False,
+                    'finding_status': 'potential',
+                    'confidence': 'low',
                     'severity': severity,
                     'cves': [c['cve_id'] for c in cves[:5]]
                 })
@@ -107,14 +112,16 @@ class VaptCore:
             url = f"{base_url.rstrip('/')}/{path.lstrip('/')}"
             try:
                 import requests
-                res = requests.get(url, timeout=3)
+                res = requests.get(url, timeout=self.request_timeout, allow_redirects=False)
                 if res.status_code == 200:
                     self.report['web'].append({
                         'url': url,
                         'status': 'EXPOSED',
                         'type': 'web_path',
                         'verified': False,
-                        'evidence': f'HTTP {res.status_code} returned',
+                        'finding_status': 'potential',
+                        'confidence': 'low',
+                        'evidence': f'HTTP {res.status_code} returned (redirects not followed)',
                         'severity': 'high',
                     })
             except Exception:
@@ -125,7 +132,7 @@ class VaptCore:
         url = self._normalize_target_url()
         try:
             import requests
-            response = requests.get(url, timeout=5)
+            response = requests.get(url, timeout=self.request_timeout, allow_redirects=False)
             headers = response.headers
             missing = [h for h in ["X-Frame-Options", "Content-Security-Policy", "Strict-Transport-Security", "X-Content-Type-Options"] if h not in headers]
             result = {
@@ -133,9 +140,11 @@ class VaptCore:
                 'type': 'web_headers',
                 'status': 'Complete',
                 'missing_headers': missing,
-                'severity': 'high' if missing else 'low',
+                'severity': 'medium' if missing else 'low',
                 'evidence': f"Missing headers: {', '.join(missing)}" if missing else "All recommended headers present",
-                'verified': False
+                'verified': False,
+                'finding_status': 'observed',
+                'confidence': 'high'
             }
             self.report['web'].append(result)
         except Exception as exc:
@@ -145,7 +154,9 @@ class VaptCore:
                 'status': 'Error',
                 'evidence': str(exc),
                 'severity': 'medium',
-                'verified': False
+                'verified': False,
+                'finding_status': 'error',
+                'confidence': 'none'
             })
 
     def run_full_audit(self):
