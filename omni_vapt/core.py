@@ -6,15 +6,19 @@ from rich.console import Console
 
 from omni_vapt.cve import CVEDatabase
 from omni_vapt.scope import normalize_target
+from omni_vapt.wordlist import load_paths
 
 console = Console()
 
 
 class VaptCore:
-    def __init__(self, target, cve_db=None, request_timeout=5, nmap_top_ports=100):
+    def __init__(self, target, cve_db=None, request_timeout=5, nmap_top_ports=100, wordlist=None, request_delay=0.25, max_paths=100):
         self.target = normalize_target(target)
         self.request_timeout = request_timeout
         self.nmap_top_ports = nmap_top_ports
+        self.wordlist = wordlist
+        self.request_delay = request_delay
+        self.max_paths = max_paths
         self.cve_db = cve_db or CVEDatabase()
         self.report = {"network": [], "web": []}
 
@@ -107,22 +111,43 @@ class VaptCore:
     def web_directory_fuzz(self):
         console.print(f"[cyan][*][/cyan] Fuzzing web directories on [bold]{self.target}[/bold]...")
         base_url = self._normalize_target_url()
-        wordlist = ['admin', 'config', 'db', 'backup', 'v1', 'api', 'backup.zip', 'db.sql', '.git']
-        for path in wordlist:
-            url = f"{base_url.rstrip('/')}/{path.lstrip('/')}"
+        try:
+            paths = load_paths(self.wordlist, self.max_paths)
+        except ValueError as exc:
+            console.print(f"[red][!] Invalid web wordlist: {exc}[/red]")
+            return
+        for index, path in enumerate(paths):
+            if index and self.request_delay:
+                time.sleep(self.request_delay)
+            url = f"{base_url.rstrip('/')}/{path}"
             try:
                 import requests
-                res = requests.get(url, timeout=self.request_timeout, allow_redirects=False)
-                if res.status_code == 200:
-                    self.report['web'].append({
-                        'url': url,
-                        'status': 'EXPOSED',
-                        'type': 'web_path',
-                        'verified': False,
-                        'finding_status': 'potential',
-                        'confidence': 'low',
-                        'evidence': f'HTTP {res.status_code} returned (redirects not followed)',
-                        'severity': 'high',
+                res = requests.get(
+                    url,
+                    timeout=self.request_timeout,
+                    allow_redirects=False,
+                    stream=True,
+                    headers={"User-Agent": "OmniScan/authorized-assessment"},
+                )
+                status_code = res.status_code
+                content_type = res.headers.get("Content-Type", "unknown")
+                content_length = res.headers.get("Content-Length", "unknown")
+                res.close()
+                if status_code in {200, 401, 403}:
+                    accessible = status_code == 200
+                    self.report["web"].append({
+                        "url": url,
+                        "status": "ACCESSIBLE" if accessible else "RESTRICTED",
+                        "http_status": status_code,
+                        "type": "web_path",
+                        "verified": False,
+                        "finding_status": "potential" if accessible else "observed",
+                        "confidence": "low" if accessible else "high",
+                        "evidence": (
+                            f"HTTP {status_code}; Content-Type: {content_type}; "
+                            f"Content-Length: {content_length}; response body not stored"
+                        ),
+                        "severity": "medium" if accessible else "info",
                     })
             except Exception:
                 continue
