@@ -97,12 +97,12 @@ def cmd_scan(args):
     if args.db:
         db = DBManager()
         summary = f"{len(report['network'])} network findings, {len(report['web'])} web findings"
-        scan_id = db.save_scan(target, summary)
+        scan_id = db.save_scan(target, summary, report)
         for item in report["network"]:
             cve_refs = json.dumps(item.get("cves", []))
-            db.save_finding(scan_id, item["type"], item.get("severity", "medium"), item.get("vulns", ""), cve_refs)
+            db.save_finding(scan_id, item["type"], item.get("severity", "medium"), item.get("vulns", ""), cve_refs, asset_key=target, title=f"{item.get('service', 'Service')} {item.get('version', '')}".strip(), finding_status=item.get("finding_status", "potential"), confidence=item.get("confidence", "low"), verified=item.get("verified", False))
         for item in report["web"]:
-            db.save_finding(scan_id, item["type"], item.get("severity", "high"), item.get("evidence", ""))
+            db.save_finding(scan_id, item["type"], item.get("severity", "high"), item.get("evidence", ""), asset_key=target, title=item.get("url", item["type"]), finding_status=item.get("finding_status", "potential"), confidence=item.get("confidence", "low"), verified=item.get("verified", False))
         console.print(f"[green][+] Findings saved to database with scan_id {scan_id}[/green]")
 
     if args.html or args.json or args.odf:
@@ -154,6 +154,69 @@ def cmd_cve_search(args):
         console.print("[yellow]No CVEs found.[/yellow]")
 
 
+
+def cmd_history(args):
+    db = DBManager(args.db_path)
+    rows = db.list_scans(limit=args.limit, target=args.target)
+    table = Table(title="Scan History", style="bold blue")
+    for name in ("Scan ID", "Target", "Date", "Status", "Findings", "Summary"):
+        table.add_column(name)
+    for row in rows:
+        table.add_row(str(row["id"]), str(row["target"]), str(row["timestamp"]),
+                      str(row["status"]), str(row["finding_count"]), str(row["summary"] or ""))
+    console.print(table)
+
+
+def cmd_assets(args):
+    db = DBManager(args.db_path)
+    rows = db.list_assets(limit=args.limit)
+    table = Table(title="Asset Inventory", style="bold blue")
+    for name in ("Asset", "First Seen", "Last Seen", "Scans"):
+        table.add_column(name)
+    for row in rows:
+        table.add_row(row["hostname"], row["first_seen"], row["last_seen"], str(row["scan_count"]))
+    console.print(table)
+
+
+def cmd_show_scan(args):
+    scan = DBManager(args.db_path).get_scan(args.scan_id)
+    if not scan:
+        console.print(f"[red]Scan {args.scan_id} was not found.[/red]")
+        sys.exit(2)
+    console.print(Panel(f"Target: {scan.get('target') or scan.get('hostname')}\\n"
+                        f"Started: {scan.get('started_at') or scan.get('timestamp')}\\n"
+                        f"Status: {scan.get('status') or 'legacy'}\\n"
+                        f"Summary: {scan.get('summary') or ''}", title=f"Scan {args.scan_id}"))
+    table = Table(title="Findings")
+    for name in ("ID", "Type", "Severity", "Status", "Verified", "Evidence"):
+        table.add_column(name)
+    for finding in scan["findings"]:
+        table.add_row(str(finding["id"]), str(finding["type"]), str(finding["severity"]),
+                      str(finding.get("finding_status") or "legacy"),
+                      str(bool(finding.get("verified"))), str(finding["evidence"]))
+    console.print(table)
+
+
+def cmd_compare(args):
+    try:
+        result = DBManager(args.db_path).compare_scans(args.older, args.newer)
+    except ValueError as exc:
+        console.print(f"[red]{exc}[/red]")
+        sys.exit(2)
+    console.print(Panel(f"Comparison: scan {args.older} → scan {args.newer}\\n"
+                        f"New: {len(result['new'])} | Resolved: {len(result['resolved'])} | "
+                        f"Persistent: {len(result['persistent'])}\\n"
+                        f"Target changed: {'Yes' if result['target_changed'] else 'No'}"))
+    for label, key in (("New findings", "new"), ("Resolved findings", "resolved")):
+        table = Table(title=label)
+        table.add_column("Type")
+        table.add_column("Severity")
+        table.add_column("Evidence")
+        for finding in result[key]:
+            table.add_row(str(finding["type"]), str(finding["severity"]), str(finding["evidence"]))
+        console.print(table)
+
+
 def build_parser():
     parser = argparse.ArgumentParser(description="OmniScan - Multi-Platform Vulnerability Scanner")
     subparsers = parser.add_subparsers(dest="command", help="Available commands")
@@ -185,6 +248,29 @@ def build_parser():
     cve_search.add_argument("version", nargs="?", help="Product version (optional)")
     cve_search.add_argument("--cve-db", default="cve_database.db", help="Path to CVE database")
 
+
+    history = subparsers.add_parser("history", help="List previous scans")
+    history.add_argument("--db-path", default="vapt_vault.db")
+    history.add_argument("--limit", type=int, default=50)
+    history.add_argument("--target", help="Filter by target")
+    history.set_defaults(func=cmd_history)
+
+    assets = subparsers.add_parser("assets", help="List discovered assets")
+    assets.add_argument("--db-path", default="vapt_vault.db")
+    assets.add_argument("--limit", type=int, default=100)
+    assets.set_defaults(func=cmd_assets)
+
+    show_scan = subparsers.add_parser("show-scan", help="Show a stored scan and findings")
+    show_scan.add_argument("scan_id", type=int)
+    show_scan.add_argument("--db-path", default="vapt_vault.db")
+    show_scan.set_defaults(func=cmd_show_scan)
+
+    compare = subparsers.add_parser("compare", help="Compare two stored scans")
+    compare.add_argument("older", type=int)
+    compare.add_argument("newer", type=int)
+    compare.add_argument("--db-path", default="vapt_vault.db")
+    compare.set_defaults(func=cmd_compare)
+
     return parser
 
 
@@ -198,6 +284,8 @@ def main():
 
     if args.command == "scan":
         cmd_scan(args)
+    elif hasattr(args, "func"):
+        args.func(args)
     elif args.command == "cve":
         if not args.cve_command:
             parser.parse_args([args.command, "--help"])
