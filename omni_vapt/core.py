@@ -6,7 +6,7 @@ from urllib.parse import urlparse
 from rich.console import Console
 
 from omni_vapt.cve import CVEDatabase
-from omni_vapt.scope import normalize_target, require_target_in_scope
+from omni_vapt.scope import normalize_target, pinned_get, require_target_in_scope
 from omni_vapt.wordlist import load_paths
 
 console = Console()
@@ -128,18 +128,13 @@ class VaptCore:
                 time.sleep(self.request_delay)
             url = f"{base_url.rstrip('/')}/{path}"
             try:
-                import requests
-                res = requests.get(
-                    url,
-                    timeout=self.request_timeout,
-                    allow_redirects=False,
-                    stream=True,
+                with pinned_get(
+                    url, timeout=self.request_timeout, allowlist=self.allowed_targets,
                     headers={"User-Agent": "OmniScan/authorized-assessment"},
-                )
-                status_code = res.status_code
-                content_type = res.headers.get("Content-Type", "unknown")
-                content_length = res.headers.get("Content-Length", "unknown")
-                res.close()
+                ) as res:
+                    status_code = res.status_code
+                    content_type = res.headers.get("Content-Type", "unknown")
+                    content_length = res.headers.get("Content-Length", "unknown")
                 if status_code in {200, 401, 403}:
                     accessible = status_code == 200
                     self.report["web"].append({
@@ -165,13 +160,11 @@ class VaptCore:
         console.print(f"[cyan][*][/cyan] Checking web security headers on [bold]{self.target}[/bold]...")
         url = self._normalize_target_url()
         try:
-            import requests
-            response = requests.get(
-                url, timeout=self.request_timeout, allow_redirects=False, stream=True,
+            with pinned_get(
+                url, timeout=self.request_timeout, allowlist=self.allowed_targets,
                 headers={"User-Agent": "OmniScan/authorized-assessment"},
-            )
-            headers = response.headers
-            response.close()
+            ) as response:
+                headers = response.headers
             missing = [h for h in ["X-Frame-Options", "Content-Security-Policy", "Strict-Transport-Security", "X-Content-Type-Options"] if h not in headers]
             result = {
                 'url': url,
