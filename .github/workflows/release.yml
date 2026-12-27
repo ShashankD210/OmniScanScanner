@@ -11,14 +11,20 @@ on:
         required: true
         type: string
 
-permissions:
-  contents: write
-  id-token: write
-  attestations: write
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   release:
+    name: Build, attest, and publish release
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # Required to create the GitHub release and upload assets.
+      id-token: write # Required by actions/attest to obtain an OIDC identity.
+      attestations: write # Required to publish build and SBOM attestations.
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
