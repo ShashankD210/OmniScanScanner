@@ -49,7 +49,8 @@ class EnterpriseDatabaseTests(unittest.TestCase):
         conn.close()
         with self.assertRaisesRegex(RuntimeError, "newer than supported"):
             DBManager(str(newer_path))
-\n    def test_legacy_schema_is_migrated(self):
+
+    def test_legacy_schema_is_migrated(self):
         import sqlite3
         legacy_path = Path(self.temp.name) / "legacy.db"
         conn = sqlite3.connect(legacy_path)
