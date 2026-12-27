@@ -116,12 +116,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          previous_run_id=$(gh run list --workflow container-security.yml --event schedule --limit 10 \
-            --json databaseId,status,conclusion \
-            --jq '[.[] | select(.status == "completed" and .conclusion == "success")][0].databaseId // empty')
-          if [ -n "$previous_run_id" ]; then
-            gh run download "$previous_run_id" --name omniscan-trivy-high-critical-all --dir previous-trivy-report || true
-          fi
+          previous_run_ids=$(gh run list --workflow container-security.yml --event schedule --limit 10 \
+            --json databaseId,status \
+            --jq '[.[] | select(.status == "completed") | .databaseId] | .[]')
+          for previous_run_id in $previous_run_ids; do
+            if gh run download "$previous_run_id" --name omniscan-trivy-high-critical-all --dir previous-trivy-report >/dev/null 2>&1 \
+              && [ -f previous-trivy-report/trivy-vulnerabilities-all.json ]; then
+              break
+            fi
+            rm -rf previous-trivy-report
+          done
           previous_args=()
           if [ -f previous-trivy-report/trivy-vulnerabilities-all.json ]; then
             previous_args+=(--previous previous-trivy-report/trivy-vulnerabilities-all.json)
