@@ -66,15 +66,19 @@ jobs:
             dist/*.whl
             dist/*.tar.gz
           sbom-path: dist/sbom.json
-      - name: Verify release artifact attestations before publishing
+      - name: Verify release provenance and CycloneDX SBOM attestations before publishing
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          for artifact in dist/*.whl dist/*.tar.gz dist/sbom.json; do
-            echo "Verifying GitHub attestation for $artifact"
+          for artifact in dist/*.whl dist/*.tar.gz; do
+            echo "Verifying build provenance for $artifact"
             gh attestation verify "$artifact" --repo "$GITHUB_REPOSITORY"
+            echo "Verifying CycloneDX SBOM attestation for $artifact"
+            gh attestation verify "$artifact" --repo "$GITHUB_REPOSITORY" \
+              --predicate-type https://cyclonedx.org/bom
           done
+          gh attestation verify dist/sbom.json --repo "$GITHUB_REPOSITORY"
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
