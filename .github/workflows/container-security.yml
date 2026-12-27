@@ -95,7 +95,7 @@ jobs:
           docker export omniscan-scan | docker import - omniscan:ci-flat
           docker rm omniscan-scan
       - name: Report all HIGH and CRITICAL vulnerabilities, including unfixed
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # 0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: omniscan:ci-flat
           format: json
@@ -143,7 +143,7 @@ jobs:
           retention-days: 90
           if-no-files-found: error
       - name: Enforce remediation of HIGH and CRITICAL vulnerabilities with available fixes
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # 0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: omniscan:ci-flat
           format: table
