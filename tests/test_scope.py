@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from omni_vapt.scope import normalize_target, require_authorization, require_target_in_scope, validate_scope_allowlist
+from omni_vapt.scope import _PinnedHTTPConnection, normalize_target, require_authorization, require_target_in_scope, validate_scope_allowlist
 from omni_vapt.wordlist import validate_path
 
 
@@ -91,7 +91,15 @@ class TargetValidationTests(unittest.TestCase):
     def test_empty_allowlist_preserves_authorized_open_scope(self):
         require_target_in_scope("https://example.com", [])
 
-    def test_requires_authorization(self):
+
+    def test_http_transport_connects_to_pinned_ip_not_hostname_dns(self):
+        with patch("omni_vapt.scope.create_connection", return_value=object()) as connect:
+            connection = _PinnedHTTPConnection(
+                "approved.example", port=8080, pinned_ip="203.0.113.7", timeout=3
+            )
+            connection._new_conn()
+        self.assertEqual(connect.call_args.args[0], ("203.0.113.7", 8080))
+\n    def test_requires_authorization(self):
         with self.assertRaises(PermissionError):
             require_authorization(False)
         require_authorization(True)
