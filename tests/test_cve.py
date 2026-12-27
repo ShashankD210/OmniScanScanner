@@ -25,8 +25,6 @@ class CVECacheTests(unittest.TestCase):
     def test_stale_cache_is_used_when_both_providers_fail(self):
         expected = [{"cve_id": "CVE-2099-5678", "source": "test"}]
         self.db._cache_results("apache", None, expected)
-        with patch("sqlite3.connect") as unused:
-            pass
         import sqlite3
         with sqlite3.connect(self.db.db_path) as conn:
             conn.execute("UPDATE cve_search_cache SET cached_at='2000-01-01 00:00:00'")
