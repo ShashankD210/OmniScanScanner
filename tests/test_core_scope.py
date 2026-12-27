@@ -36,7 +36,7 @@ class ScanRequestScopeTests(unittest.TestCase):
         context.__exit__.assert_called_once()
 
     def test_scanner_constructor_rejects_hostname_outside_resolved_cidr(self):
-        with patch("omni_vapt.core.resolve_target_addresses", return_value=["192.0.2.8"]):
+        with patch("omni_vapt.core.resolve_target_addresses", return_value=["192.0.2.8"]), patch("omni_vapt.scope.resolve_target_addresses", return_value=["192.0.2.8"]):
             with self.assertRaises(PermissionError):
                 VaptCore(
                     "https://example.test", cve_db=object(),
