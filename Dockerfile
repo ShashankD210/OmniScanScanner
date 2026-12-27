@@ -1,5 +1,5 @@
 # Pin the multi-platform official Python image by immutable manifest-list digest.
-ARG PYTHON_IMAGE=python:3.11.18-slim-bookworm@sha256:a93403c4fd8e43601a951c290dba6df5af7f8f2da55e3a0267813b32d4826f38
+ARG PYTHON_IMAGE=python:3.11.18-slim-trixie@sha256:d53230baf257e695b3d3096b8bfe47bb24ebde171eb74b9d3c5164cf017849cf
 
 # Build dependencies and packaging tools stay out of the runtime image.
 FROM ${PYTHON_IMAGE} AS builder
@@ -25,6 +25,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     HOME=/home/omniscan
 
 RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends nmap \
     && if dpkg-query -W -f='${db:Status-Status}' python3-setuptools 2>/dev/null | grep -qx installed; then apt-get purge -y python3-setuptools; fi \
     && rm -rf /var/lib/apt/lists/* \
