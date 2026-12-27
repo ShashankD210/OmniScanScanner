@@ -6,7 +6,7 @@ from urllib.parse import urlparse
 from rich.console import Console
 
 from omni_vapt.cve import CVEDatabase
-from omni_vapt.scope import normalize_target, pinned_get, require_target_in_scope
+from omni_vapt.scope import normalize_target, pinned_get, require_target_in_scope, resolve_target_addresses
 from omni_vapt.wordlist import load_paths
 
 console = Console()
@@ -18,6 +18,7 @@ class VaptCore:
         self.target = normalize_target(target)
         self.allowed_targets = list(allowed_targets or [])
         require_target_in_scope(self.target, self.allowed_targets)
+        self.resolved_target_ips = [str(address) for address in resolve_target_addresses(self.target)]
         self.request_timeout = request_timeout
         self.nmap_top_ports = nmap_top_ports
         self.wordlist = wordlist
@@ -27,10 +28,7 @@ class VaptCore:
         self.report = {"network": [], "web": [], "errors": []}
 
     def _get_network_target(self):
-        parsed = urlparse(self.target)
-        if parsed.hostname:
-            return parsed.hostname
-        return self.target.strip()
+        return ",".join(self.resolved_target_ips)
 
     def _normalize_target_url(self):
         target = self.target.strip()
