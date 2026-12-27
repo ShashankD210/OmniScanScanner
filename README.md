@@ -107,7 +107,7 @@ Output: `dist/linux/omni-scan`.
 
 ## Additional security and performance checks
 
-- CI builds and smoke-tests the production runtime container, verifies non-root operation and Nmap TCP connect scanning, generates a CycloneDX SBOM for the final image, and creates a GitHub SBOM attestation bound to the image digest. A daily SHA-pinned Trivy scan checks HIGH and CRITICAL OS and library vulnerabilities, including those without available fixes (`ignore-unfixed: false`). Findings remain visible and fail the scan; they are not silently suppressed.
+- CI builds and smoke-tests the production runtime container, verifies non-root operation and Nmap TCP connect scanning, generates a CycloneDX SBOM for the final image, and creates a GitHub SBOM attestation bound to the image digest. A daily SHA-pinned Trivy scan checks HIGH and CRITICAL OS and library vulnerabilities, including those without available fixes. The complete report (including unfixed findings) is retained as a 90-day workflow artifact; HIGH/CRITICAL findings with available fixes fail the build, while unfixed findings remain visible for tracking without blocking releases solely because Debian has not published a fix.
 - The release workflow publishes SHA-256 checksums, build-provenance attestations, and a signed SBOM attestation for the source and wheel distributions.
 - Verify a downloaded release distribution with `sha256sum -c SHA256SUMS.txt` and verify its provenance with `gh attestation verify <artifact> -R ShashankD210/OmniScanScanner`.
 - Run the repeatable SQLite workload benchmark locally with `python scripts/benchmark_db.py --scans 500`. CI runs the same performance smoke workload to catch functional and gross query regressions.
