@@ -108,7 +108,8 @@ class TargetValidationTests(unittest.TestCase):
             )
             connection._new_conn()
         self.assertEqual(connect.call_args.args[0], ("203.0.113.7", 8080))
-\n    def test_requires_authorization(self):
+
+    def test_requires_authorization(self):
         with self.assertRaises(PermissionError):
             require_authorization(False)
         require_authorization(True)
