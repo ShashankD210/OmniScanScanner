@@ -8,8 +8,13 @@ on:
 
 permissions: {}
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
+    name: Unit tests (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -37,6 +42,7 @@ jobs:
         run: omni-vapt --help
 
   performance-smoke:
+    name: Performance smoke
     runs-on: ubuntu-latest
     permissions:
       contents: read
