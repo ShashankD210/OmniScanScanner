@@ -1,6 +1,6 @@
 import unittest
 
-from omni_vapt.scope import normalize_target, require_authorization
+from omni_vapt.scope import normalize_target, require_authorization, require_target_in_scope, validate_scope_allowlist
 from omni_vapt.wordlist import validate_path
 
 
@@ -55,6 +55,27 @@ class TargetValidationTests(unittest.TestCase):
 
     def test_wordlist_accepts_bounded_relative_paths(self):
         self.assertEqual(validate_path("/admin/login/"), "admin/login")
+
+
+    def test_exact_hostname_allowlist(self):
+        require_target_in_scope("https://Example.COM/path", ["example.com"])
+        with self.assertRaises(PermissionError):
+            require_target_in_scope("https://sub.example.com", ["example.com"])
+
+    def test_cidr_allowlist_matches_literal_ip_only(self):
+        require_target_in_scope("192.0.2.12", ["192.0.2.0/24"])
+        with self.assertRaises(PermissionError):
+            require_target_in_scope("192.0.3.12", ["192.0.2.0/24"])
+        with self.assertRaises(PermissionError):
+            require_target_in_scope("scanner.example.com", ["192.0.2.0/24"])
+
+    def test_allowlist_rejects_invalid_entries(self):
+        for entry in ("", "bad host", "https://example.com"):
+            with self.subTest(entry=entry), self.assertRaises(ValueError):
+                validate_scope_allowlist([entry])
+
+    def test_empty_allowlist_preserves_authorized_open_scope(self):
+        require_target_in_scope("https://example.com", [])
 
     def test_requires_authorization(self):
         with self.assertRaises(PermissionError):
