@@ -47,3 +47,11 @@ RUN python -m pip install --no-cache-dir -r requirements.txt /wheels/*.whl \
 USER 10001:10001
 ENTRYPOINT ["omni-vapt"]
 CMD ["--help"]
+
+# Experimental smaller variant: remove documentation payloads only. Keep the
+# Debian runtime, Python ABI, Nmap, shared libraries, and non-root user intact.
+# CI verifies CLI and Nmap compatibility before this target is considered.
+FROM runtime AS runtime-minimal
+USER root
+RUN rm -rf /usr/share/doc /usr/share/man /usr/share/info
+USER 10001:10001
