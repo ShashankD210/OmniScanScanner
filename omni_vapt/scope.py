@@ -41,6 +41,8 @@ def normalize_target(value):
     if port is not None and not 1 <= port <= 65535:
         raise ValueError("Target port must be between 1 and 65535.")
     host = parsed.hostname.rstrip(".").lower()
+    if "%" in host:
+        raise ValueError("Scoped IP literals are not supported as scan targets.")
     try:
         ipaddress.ip_address(host)
     except ValueError:
@@ -101,6 +103,8 @@ def resolve_target_addresses(target):
         addresses = []
         for result in results:
             address = ipaddress.ip_address(result[4][0].split("%", 1)[0])
+            if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped:
+                address = address.ipv4_mapped
             if address not in addresses:
                 addresses.append(address)
         if not addresses:
@@ -210,6 +214,7 @@ def pinned_get(url, timeout=5, allowlist=None, **kwargs):
         if not networks and not all(addr.is_global for addr in addresses):
             raise PermissionError("Hostname resolves to a non-public address without an explicit CIDR allowlist.")
     session = requests.Session()
+    session.trust_env = False  # Environment proxies would bypass the validated destination pin.
     adapter = _PinnedAdapter(addresses[0])
     session.mount("http://", adapter)
     session.mount("https://", adapter)
