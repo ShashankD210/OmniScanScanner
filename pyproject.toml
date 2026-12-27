@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68", "wheel"]
+requires = ["setuptools>=78.1.1", "wheel>=0.46.2"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
@@ -11,7 +11,7 @@ name = "omni_vapt"
 version = "1.0.0"
 description = "All-in-One Vulnerability Assessment Scanner"
 readme = "README.md"
-license = {text = "MIT"}
+license = "MIT"
 requires-python = ">=3.11"
 dependencies = ["python-nmap>=0.7.1", "requests>=2.32.4", "rich>=13.9", "jinja2>=3.1.6"]
 
@@ -22,7 +22,7 @@ advanced-network = ["python-libnmap>=0.7", "paramiko>=3.5", "scapy>=2.6", "smbma
 proxy = ["mitmproxy>=11", "websockets>=13"]
 exploit = ["pwntools>=4.13"]
 all = ["beautifulsoup4>=4.12", "dnspython>=2.6", "wafw00f>=2.3", "arjun>=2.2", "dirsearch>=0.4", "shodan>=1.31", "python-libnmap>=0.7", "paramiko>=3.5", "scapy>=2.6", "smbmap>=1.10", "mitmproxy>=11", "websockets>=13", "pwntools>=4.13"]
-dev = ["pytest>=8.0", "pip-audit>=2.7", "build>=1.2"]
+dev = ["pytest>=8.0", "pip-audit>=2.7", "build>=1.2", "setuptools>=78.1.1", "wheel>=0.46.2", "jaraco.context>=6.1.0"]
 
 [project.scripts]
 omni-vapt = "cli:main"

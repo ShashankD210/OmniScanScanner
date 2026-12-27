@@ -60,7 +60,7 @@ Alternative without installing the entry point: `python cli.py scan 127.0.0.1 --
 
 ## Safety and scope controls
 
-Active scans require the `--authorized` acknowledgement. Only HTTP and HTTPS targets are accepted; embedded URL credentials, query strings, fragments, malformed ports, and ambiguous numeric IPv4 forms are rejected. Add one or more `--allow-target` values to restrict scans to exact hostnames/IPs or CIDR networks. CIDRs match literal IP targets only; hostname entries are exact matches (not wildcards), and the scanner does not resolve hostnames to evaluate the allowlist. For example: `omni-vapt scan 192.0.2.10 --authorized --allow-target 192.0.2.0/24` or `omni-vapt scan https://staging.example.com --authorized --allow-target staging.example.com`. If no allowlist is supplied, the existing explicit-authorization behavior remains. Web content discovery uses validated relative paths, does not follow redirects, defaults to a 250 ms delay, and is capped at 100 requests. Response bodies are not stored during discovery. HTTP 401/403 responses are reported as restricted. Use `--verify` only on systems you are authorized to test.
+Active scans require the `--authorized` acknowledgement. Only HTTP and HTTPS targets are accepted; embedded URL credentials, query strings, fragments, malformed ports, and ambiguous numeric IPv4 forms are rejected. Add one or more `--allow-target` values to restrict scans to exact hostnames/IPs or CIDR networks. Hostname entries are exact matches (not wildcards). When a hostname is authorized, the scanner resolves all A/AAAA answers, rejects non-public answers unless matching CIDR entries are also supplied, and pins HTTP and Nmap connections to validated IP addresses to prevent a second DNS lookup from changing the destination. For example: `omni-vapt scan 192.0.2.10 --authorized --allow-target 192.0.2.0/24` or `omni-vapt scan https://staging.example.com --authorized --allow-target staging.example.com`. For an authorized internal hostname, specify both its exact hostname and the permitted address range, such as `--allow-target app.internal --allow-target 10.20.0.0/16`. If no allowlist is supplied, the existing explicit-authorization behavior remains. Web content discovery uses validated relative paths, does not follow redirects, defaults to a 250 ms delay, and is capped at 100 requests. Response bodies are not stored during discovery. HTTP 401/403 responses are reported as restricted. Use `--verify` only on systems you are authorized to test.
 
 ## CVE data and resilience
 
@@ -102,3 +102,11 @@ Generated databases, reports, Python caches, and build outputs are excluded from
 ```
 
 Output: `dist/linux/omni-scan`.
+
+## Additional security and performance checks
+
+- CI builds the development container and scans it with a SHA-pinned Trivy action. High and critical image findings with available fixes fail the container-security job.
+- The release workflow publishes SHA-256 checksums, build-provenance attestations, and a signed SBOM attestation for the source and wheel distributions.
+- Verify a downloaded release distribution with `sha256sum -c SHA256SUMS.txt` and verify its provenance with `gh attestation verify <artifact> -R ShashankD210/OmniScanScanner`.
+- Run the repeatable SQLite workload benchmark locally with `python scripts/benchmark_db.py --scans 500`. CI runs the same performance smoke workload to catch functional and gross query regressions.
+- Hostname allowlists are exact matches. The scanner resolves A/AAAA records, checks all answers against explicit CIDRs (or rejects non-public addresses without a CIDR), and pins web and Nmap connections to a validated IP. Automatic redirects and environment proxy routing are disabled for these requests.

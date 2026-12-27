@@ -39,6 +39,17 @@ class EnterpriseDatabaseTests(unittest.TestCase):
     def test_missing_scan_returns_none(self):
         self.assertIsNone(self.db.get_scan(9999))
 
+
+    def test_refuses_database_from_newer_schema_version(self):
+        import sqlite3
+        newer_path = Path(self.temp.name) / "newer.db"
+        conn = sqlite3.connect(newer_path)
+        conn.execute("PRAGMA user_version = 999")
+        conn.commit()
+        conn.close()
+        with self.assertRaisesRegex(RuntimeError, "newer than supported"):
+            DBManager(str(newer_path))
+
     def test_legacy_schema_is_migrated(self):
         import sqlite3
         legacy_path = Path(self.temp.name) / "legacy.db"

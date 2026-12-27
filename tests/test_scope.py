@@ -1,7 +1,8 @@
+import ipaddress
 import unittest
 from unittest.mock import patch
 
-from omni_vapt.scope import normalize_target, require_authorization, require_target_in_scope, validate_scope_allowlist
+from omni_vapt.scope import _PinnedHTTPConnection, normalize_target, require_authorization, require_target_in_scope, validate_scope_allowlist
 from omni_vapt.wordlist import validate_path
 
 
@@ -25,6 +26,11 @@ class TargetValidationTests(unittest.TestCase):
     def test_rejects_embedded_credentials(self):
         with self.assertRaises(ValueError):
             normalize_target("https://user:pass@example.com")
+
+
+    def test_rejects_single_backslash_in_authority(self):
+        with self.assertRaises(ValueError):
+            normalize_target(r"https://example.com\@127.0.0.1")
 
     def test_rejects_query_and_fragment(self):
         for target in ("https://example.com/?token=x", "https://example.com/#fragment"):
@@ -59,20 +65,26 @@ class TargetValidationTests(unittest.TestCase):
 
 
     def test_exact_hostname_allowlist(self):
-        with patch("omni_vapt.scope.resolve_target_addresses", return_value=["8.8.8.8"]):
+        with patch("omni_vapt.scope.resolve_target_addresses", return_value=[ipaddress.ip_address("8.8.8.8")]):
             require_target_in_scope("https://Example.COM/path", ["example.com"])
             with self.assertRaises(PermissionError):
                 require_target_in_scope("https://sub.example.com", ["example.com"])
 
     def test_hostname_allowlist_rejects_private_dns_answer_without_cidr(self):
-        with patch("omni_vapt.scope.resolve_target_addresses", return_value=["10.0.0.5"]):
+        with patch("omni_vapt.scope.resolve_target_addresses", return_value=[ipaddress.ip_address("10.0.0.5")]):
+            with self.assertRaises(PermissionError):
+                require_target_in_scope("https://example.com", ["example.com"])
+
+
+    def test_hostname_allowlist_rejects_multicast_dns_answer(self):
+        with patch("omni_vapt.scope.resolve_target_addresses", return_value=[ipaddress.ip_address("224.0.0.1")]):
             with self.assertRaises(PermissionError):
                 require_target_in_scope("https://example.com", ["example.com"])
 
     def test_hostname_and_cidr_allowlist_checks_every_dns_answer(self):
-        with patch("omni_vapt.scope.resolve_target_addresses", return_value=["10.0.0.5", "10.0.1.5"]):
+        with patch("omni_vapt.scope.resolve_target_addresses", return_value=[ipaddress.ip_address("10.0.0.5"), ipaddress.ip_address("10.0.1.5")]):
             require_target_in_scope("https://internal.example", ["internal.example", "10.0.0.0/16"])
-        with patch("omni_vapt.scope.resolve_target_addresses", return_value=["10.0.0.5", "192.168.1.8"]):
+        with patch("omni_vapt.scope.resolve_target_addresses", return_value=[ipaddress.ip_address("10.0.0.5"), ipaddress.ip_address("192.168.1.8")]):
             with self.assertRaises(PermissionError):
                 require_target_in_scope("https://internal.example", ["internal.example", "10.0.0.0/16"])
 
@@ -80,8 +92,11 @@ class TargetValidationTests(unittest.TestCase):
         require_target_in_scope("192.0.2.12", ["192.0.2.0/24"])
         with self.assertRaises(PermissionError):
             require_target_in_scope("192.0.3.12", ["192.0.2.0/24"])
-        with self.assertRaises(PermissionError):
+        with patch("omni_vapt.scope.resolve_target_addresses", return_value=[ipaddress.ip_address("192.0.2.25")]):
             require_target_in_scope("scanner.example.com", ["192.0.2.0/24"])
+        with patch("omni_vapt.scope.resolve_target_addresses", return_value=[ipaddress.ip_address("192.0.3.25")]):
+            with self.assertRaises(PermissionError):
+                require_target_in_scope("scanner.example.com", ["192.0.2.0/24"])
 
     def test_allowlist_rejects_invalid_entries(self):
         for entry in ("", "bad host", "https://example.com"):
@@ -90,6 +105,15 @@ class TargetValidationTests(unittest.TestCase):
 
     def test_empty_allowlist_preserves_authorized_open_scope(self):
         require_target_in_scope("https://example.com", [])
+
+
+    def test_http_transport_connects_to_pinned_ip_not_hostname_dns(self):
+        with patch("omni_vapt.scope.create_connection", return_value=object()) as connect:
+            connection = _PinnedHTTPConnection(
+                "approved.example", port=8080, pinned_ip="203.0.113.7", timeout=3
+            )
+            connection._new_conn()
+        self.assertEqual(connect.call_args.args[0], ("203.0.113.7", 8080))
 
     def test_requires_authorization(self):
         with self.assertRaises(PermissionError):

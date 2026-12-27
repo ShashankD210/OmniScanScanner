@@ -2,7 +2,7 @@ name: Dependency Security
 
 on:
   push:
-    branches: [main, "maintenance/**"]
+    branches: [main]
   pull_request:
     branches: [main]
   schedule:
@@ -21,7 +21,11 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
-      - name: Install pip-audit
-        run: python -m pip install --upgrade pip pip-audit
-      - name: Audit runtime dependencies
+      - name: Install project and development dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+      - name: Audit runtime dependency manifest
         run: pip-audit -r requirements.txt
+      - name: Audit installed development environment
+        run: pip-audit --local
