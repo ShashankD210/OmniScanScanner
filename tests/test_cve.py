@@ -31,6 +31,23 @@ class CVECacheTests(unittest.TestCase):
         with patch.object(self.db, "_search_circl", return_value=None), patch.object(self.db, "_search_nvd", return_value=None):
             self.assertEqual(self.db.search_cves("apache"), expected)
 
+    def test_rate_limit_retries_with_http_date_retry_after(self):
+        limited = MagicMock()
+        limited.status_code = 503
+        limited.headers = {"Retry-After": "Wed, 21 Oct 2030 07:28:00 GMT"}
+        limited.json.return_value = {"ignored": True}
+        success = MagicMock()
+        success.status_code = 200
+        success.headers = {}
+        success.json.return_value = {"ok": True}
+        sleeps = []
+        self.db._sleep = sleeps.append
+        with patch("omni_vapt.cve.requests.get", side_effect=[limited, success]):
+            self.assertEqual(self.db._request_json("https://example.test/api"), {"ok": True})
+        self.assertEqual(len(sleeps), 1)
+        self.assertGreaterEqual(sleeps[0], 0)
+        self.assertLessEqual(sleeps[0], 30)
+
     def test_rate_limit_retries_with_retry_after(self):
         limited = MagicMock()
         limited.status_code = 429

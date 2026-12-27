@@ -1,6 +1,8 @@
 """CVE lookup with bounded retries and a persistent, stale-safe SQLite cache."""
 import json
 import logging
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 import os
 import random
 import sqlite3
@@ -18,6 +20,10 @@ class CVEDatabase:
 
     def __init__(self, db_path="cve_database.db", cache_hours=24, request_timeout=10,
                  max_retries=3, sleep=time.sleep):
+        if cache_hours <= 0:
+            raise ValueError("cache_hours must be greater than zero")
+        if request_timeout <= 0:
+            raise ValueError("request_timeout must be greater than zero")
         self.db_path = db_path
         self.cache_hours = cache_hours
         self.request_timeout = request_timeout
@@ -51,17 +57,27 @@ class CVEDatabase:
         for attempt in range(self.max_retries):
             try:
                 response = requests.get(url, params=params, headers=headers, timeout=self.request_timeout)
-                if response.status_code in _RETRYABLE_STATUS and attempt + 1 < self.max_retries:
-                    retry_after = response.headers.get("Retry-After", "")
-                    try:
-                        delay = min(30.0, max(0.0, float(retry_after)))
-                    except (TypeError, ValueError):
-                        delay = min(8.0, 2 ** attempt) + random.uniform(0, 0.25)
-                    logger.warning("%s returned HTTP %s; retrying in %.2fs", source, response.status_code, delay)
-                    self._sleep(delay)
-                    continue
-                response.raise_for_status()
-                return response.json()
+                try:
+                    if response.status_code in _RETRYABLE_STATUS and attempt + 1 < self.max_retries:
+                        retry_after = response.headers.get("Retry-After", "")
+                        try:
+                            delay = float(retry_after)
+                        except (TypeError, ValueError):
+                            try:
+                                retry_at = parsedate_to_datetime(retry_after)
+                                if retry_at.tzinfo is None:
+                                    retry_at = retry_at.replace(tzinfo=timezone.utc)
+                                delay = (retry_at - datetime.now(timezone.utc)).total_seconds()
+                            except (TypeError, ValueError, OverflowError):
+                                delay = min(8.0, 2 ** attempt) + random.uniform(0, 0.25)
+                        delay = min(30.0, max(0.0, delay))
+                        logger.warning("%s returned HTTP %s; retrying in %.2fs", source, response.status_code, delay)
+                        self._sleep(delay)
+                        continue
+                    response.raise_for_status()
+                    return response.json()
+                finally:
+                    response.close()
             except (requests.RequestException, ValueError) as exc:
                 if attempt + 1 >= self.max_retries:
                     logger.warning("%s request failed after %s attempt(s): %s", source, attempt + 1, type(exc).__name__)
