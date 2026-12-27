@@ -27,6 +27,11 @@ class TargetValidationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             normalize_target("https://user:pass@example.com")
 
+
+    def test_rejects_single_backslash_in_authority(self):
+        with self.assertRaises(ValueError):
+            normalize_target(r"https://example.com\@127.0.0.1")
+
     def test_rejects_query_and_fragment(self):
         for target in ("https://example.com/?token=x", "https://example.com/#fragment"):
             with self.subTest(target=target), self.assertRaises(ValueError):
