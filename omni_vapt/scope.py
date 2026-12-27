@@ -93,7 +93,10 @@ def resolve_target_addresses(target):
     parsed = urlsplit(normalize_target(target))
     host = parsed.hostname
     try:
-        return [ipaddress.ip_address(host)]
+        address = ipaddress.ip_address(host)
+        if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped:
+            address = address.ipv4_mapped
+        return [address]
     except ValueError:
         try:
             results = socket.getaddrinfo(host, parsed.port or (443 if parsed.scheme == "https" else 80),
@@ -119,6 +122,8 @@ def require_target_in_scope(target, allowlist):
     host = urlsplit(normalize_target(target)).hostname.rstrip(".").lower()
     try:
         literal = ipaddress.ip_address(host)
+        if isinstance(literal, ipaddress.IPv6Address) and literal.ipv4_mapped:
+            literal = literal.ipv4_mapped
     except ValueError:
         literal = None
     entries = validate_scope_allowlist(allowlist)
