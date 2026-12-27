@@ -60,7 +60,7 @@ Alternative without installing the entry point: `python cli.py scan 127.0.0.1 --
 
 ## Safety and scope controls
 
-Active scans require the `--authorized` acknowledgement. Only HTTP and HTTPS targets are accepted; embedded URL credentials, query strings, fragments, malformed ports, and ambiguous numeric IPv4 forms are rejected. Web content discovery uses validated relative paths, does not follow redirects, defaults to a 250 ms delay, and is capped at 100 requests. Response bodies are not stored during discovery. HTTP 401/403 responses are reported as restricted. Use `--verify` only on systems you are authorized to test.
+Active scans require the `--authorized` acknowledgement. Only HTTP and HTTPS targets are accepted; embedded URL credentials, query strings, fragments, malformed ports, and ambiguous numeric IPv4 forms are rejected. Add one or more `--allow-target` values to restrict scans to exact hostnames/IPs or CIDR networks. CIDRs match literal IP targets only; hostname entries are exact matches (not wildcards), and the scanner does not resolve hostnames to evaluate the allowlist. For example: `omni-vapt scan 192.0.2.10 --authorized --allow-target 192.0.2.0/24` or `omni-vapt scan https://staging.example.com --authorized --allow-target staging.example.com`. If no allowlist is supplied, the existing explicit-authorization behavior remains. Web content discovery uses validated relative paths, does not follow redirects, defaults to a 250 ms delay, and is capped at 100 requests. Response bodies are not stored during discovery. HTTP 401/403 responses are reported as restricted. Use `--verify` only on systems you are authorized to test.
 
 ## CVE data and resilience
 
@@ -84,7 +84,7 @@ docker run --rm omniscan --help
 
 ## Releases
 
-The package version is maintained in `pyproject.toml`. Push a tag matching that version (for example, `v1.0.0`) to build source/wheel distributions and publish a GitHub Release with generated notes.
+The package version is maintained in `pyproject.toml`. Push a tag matching that version (for example, `v1.0.0`) to build source/wheel distributions, generate a CycloneDX environment SBOM, create SHA-256 checksums, and publish a GitHub Release with generated notes. Verify downloaded artifacts against `SHA256SUMS.txt` before use.
 
 ## Outputs
 
