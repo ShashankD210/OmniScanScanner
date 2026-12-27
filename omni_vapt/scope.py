@@ -138,7 +138,7 @@ def validate_resolved_addresses(target, allowlist, addresses):
     if networks:
         if not all(any(addr.version == net.version and addr in net for net in networks) for addr in addresses):
             raise PermissionError(f"One or more resolved addresses for {host!r} are outside the configured CIDR allowlist.")
-    elif not all(addr.is_global for addr in addresses):
+    elif not all(addr.is_global and not addr.is_multicast for addr in addresses):
         raise PermissionError(
             f"Hostname {host!r} resolves to a non-public address. Add an explicit matching IP/CIDR "
             "allowlist entry as well as the hostname if this internal target is authorized."
