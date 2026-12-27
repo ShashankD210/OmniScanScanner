@@ -198,6 +198,10 @@ class _PinnedAdapter(HTTPAdapter):
             block=True,
         )
 
+    def get_connection_with_tls_context(self, request, verify, proxies=None, cert=None):
+        # Requests 2.32+ uses this hook; delegate to the pinned pool rather than PoolManager DNS.
+        return self.get_connection(request.url, proxies)
+
 
 @contextmanager
 def pinned_get(url, timeout=5, allowlist=None, **kwargs):
