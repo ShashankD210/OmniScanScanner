@@ -29,6 +29,11 @@ def benchmark(scans):
             raise RuntimeError(
                 f"Unexpected benchmark result counts: history={len(history)}, assets={len(assets)}, expected={expected}"
             )
+        if history_seconds > 10 or assets_seconds > 10 or insert_seconds > 30:
+            raise RuntimeError(
+                "SQLite performance smoke thresholds exceeded "
+                f"(insert={insert_seconds:.3f}s, history={history_seconds:.3f}s, assets={assets_seconds:.3f}s)"
+            )
         print(f"SQLite benchmark: {scans} scans/assets")
         print(f"Insert: {insert_seconds:.3f}s ({scans / max(insert_seconds, 1e-9):.1f} scans/s)")
         print(f"History query ({expected} rows): {history_seconds:.3f}s")
