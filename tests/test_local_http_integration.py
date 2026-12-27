@@ -49,7 +49,6 @@ class LocalHttpIntegrationTests(unittest.TestCase):
             request_delay=0,
             allowed_targets=["127.0.0.1/32"],
         )
-        scanner.web_directory_fuzz = scanner.web_directory_fuzz
         from unittest.mock import patch
         with patch("omni_vapt.core.load_paths", return_value=["ok", "redirect"]):
             scanner.web_directory_fuzz()
