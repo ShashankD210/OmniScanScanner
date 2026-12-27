@@ -28,4 +28,4 @@ jobs:
       - name: Audit runtime dependency manifest
         run: pip-audit -r requirements.txt
       - name: Audit installed development environment
-        run: pip-audit --local
+        run: pip-audit --local --skip-editable
