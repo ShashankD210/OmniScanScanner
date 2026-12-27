@@ -62,6 +62,54 @@ def normalize_target(value):
     return urlunsplit((parsed.scheme.lower(), netloc, path, "", ""))
 
 
+def validate_scope_allowlist(entries):
+    """Validate exact host/IP or CIDR allowlist entries."""
+    validated = []
+    for raw in entries or ():
+        if not isinstance(raw, str) or not raw or raw != raw.strip():
+            raise ValueError("Allowlist entries must be non-empty and contain no surrounding whitespace.")
+        try:
+            validated.append(("network", ipaddress.ip_network(raw, strict=False)))
+            continue
+        except ValueError:
+            pass
+        try:
+            address = ipaddress.ip_address(raw)
+            validated.append(("network", ipaddress.ip_network(address.exploded)))
+            continue
+        except ValueError:
+            pass
+        host = raw.rstrip(".").lower()
+        try:
+            host = host.encode("idna").decode("ascii")
+        except UnicodeError as exc:
+            raise ValueError(f"Invalid allowlist hostname: {raw}") from exc
+        if len(host) > 253 or not all(_DNS_LABEL.fullmatch(label) for label in host.split(".")):
+            raise ValueError(f"Invalid allowlist entry: {raw}")
+        validated.append(("host", host))
+    return validated
+
+
+def require_target_in_scope(target, allowlist):
+    """Require a target to match an explicit hostname or IP/CIDR allowlist."""
+    if not allowlist:
+        return
+    host = urlsplit(normalize_target(target)).hostname.rstrip(".").lower()
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        address = None
+    for kind, value in validate_scope_allowlist(allowlist):
+        if kind == "host" and address is None and host == value:
+            return
+        if kind == "network" and address is not None and address.version == value.version and address in value:
+            return
+    raise PermissionError(
+        f"Target {host!r} is outside the configured allowlist. "
+        "Use --allow-target with an exact hostname, IP address, or CIDR containing this literal IP."
+    )
+
+
 def require_authorization(authorized):
     """Require an explicit operator acknowledgement before active scanning."""
     if not authorized:
