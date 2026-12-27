@@ -13,6 +13,8 @@ def normalize_target(value):
         raise ValueError("Target must be a non-empty URL, IP address, or hostname without surrounding whitespace.")
     if any(ch.isspace() for ch in value):
         raise ValueError("Target must not contain whitespace.")
+    if "\\" in value:
+        raise ValueError("Target URLs must not contain backslashes.")
 
     if "://" in value:
         candidate = value
@@ -43,6 +45,8 @@ def normalize_target(value):
     try:
         ipaddress.ip_address(host)
     except ValueError:
+        if re.fullmatch(r"[0-9.]+", host):
+            raise ValueError("Ambiguous numeric IP address formats are not supported.")
         try:
             ascii_host = host.encode("idna").decode("ascii")
         except UnicodeError as exc:

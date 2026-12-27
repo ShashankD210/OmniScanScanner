@@ -1,3 +1,4 @@
+import logging
 import threading
 import time
 from urllib.parse import urlparse
@@ -9,6 +10,7 @@ from omni_vapt.scope import normalize_target
 from omni_vapt.wordlist import load_paths
 
 console = Console()
+logger = logging.getLogger(__name__)
 
 
 class VaptCore:
@@ -48,7 +50,7 @@ class VaptCore:
             nm = nmap.PortScanner()
             nm.scan(network_target, arguments=f'-sV --top-ports {self.nmap_top_ports} --host-timeout 5m --max-retries 1 -T2')
         except Exception as exc:
-            console.print(f"[red][!] nmap scan failed for {network_target}: {exc}[/red]")
+            logger.exception("Nmap scan failed for %s", network_target)
             return
         raw_services = []
         try:
@@ -61,7 +63,7 @@ class VaptCore:
                         if product:
                             raw_services.append((host, port, product, version))
         except Exception as exc:
-            console.print(f"[red][!] Error parsing nmap results: {exc}[/red]")
+            logger.exception("Unable to parse Nmap results for %s", network_target)
             return
 
         unique_services = {}
@@ -78,7 +80,7 @@ class VaptCore:
                 cve_cache[(product, version)] = cves
                 time.sleep(0.5)
             except Exception as exc:
-                console.print(f"[yellow][!] CVE lookup failed for {product} {version}: {exc}[/yellow]")
+                logger.warning("CVE lookup failed for %s %s: %s", product, version, type(exc).__name__)
                 cve_cache[(product, version)] = []
 
         for (product, version), host_ports in unique_services.items():
@@ -149,7 +151,8 @@ class VaptCore:
                         ),
                         "severity": "medium" if accessible else "info",
                     })
-            except Exception:
+            except Exception as exc:
+                logger.warning("Web discovery request failed for %s (%s)", url, type(exc).__name__)
                 continue
 
     def web_security_headers(self):
@@ -157,8 +160,12 @@ class VaptCore:
         url = self._normalize_target_url()
         try:
             import requests
-            response = requests.get(url, timeout=self.request_timeout, allow_redirects=False)
+            response = requests.get(
+                url, timeout=self.request_timeout, allow_redirects=False, stream=True,
+                headers={"User-Agent": "OmniScan/authorized-assessment"},
+            )
             headers = response.headers
+            response.close()
             missing = [h for h in ["X-Frame-Options", "Content-Security-Policy", "Strict-Transport-Security", "X-Content-Type-Options"] if h not in headers]
             result = {
                 'url': url,
@@ -173,6 +180,7 @@ class VaptCore:
             }
             self.report['web'].append(result)
         except Exception as exc:
+            logger.warning("Security-header check failed for %s (%s)", url, type(exc).__name__)
             self.report['web'].append({
                 'url': url,
                 'type': 'web_headers',
