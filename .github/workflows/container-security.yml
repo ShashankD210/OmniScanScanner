@@ -62,8 +62,8 @@ jobs:
           '
           docker run --rm omniscan:minimal --help
           docker run --rm --entrypoint sh omniscan:ci -ec 'dpkg-query -W -f=\${binary:Package}\\t\${Version}\\n' | sort > debian-package-manifest.txt
-          full_size=$(docker image inspect omniscan:ci --format '{{.Size}}')
-          minimal_size=$(docker image inspect omniscan:minimal --format '{{.Size}}')
+          full_size=$(docker run --rm --entrypoint sh omniscan:ci -c 'du -sb /usr /app | awk "{s+=\\$1} END {print s}"')
+          minimal_size=$(docker run --rm --entrypoint sh omniscan:minimal -c 'du -sb /usr /app | awk "{s+=\\$1} END {print s}"')
           echo "Runtime image bytes: $full_size"
           echo "Minimal image bytes: $minimal_size"
           test "$minimal_size" -lt "$full_size"
