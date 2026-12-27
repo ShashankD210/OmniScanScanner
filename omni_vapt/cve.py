@@ -9,8 +9,6 @@ from urllib.parse import quote
 
 import requests
 
-from omni_vapt import console
-
 logger = logging.getLogger(__name__)
 _RETRYABLE_STATUS = {429, 500, 502, 503, 504}
 
@@ -81,10 +79,11 @@ class CVEDatabase:
         stale = self._get_cache(product, version, allow_expired=True)
         circl = self._search_circl(product, version)
         nvd = self._search_nvd(product, version)
-        if circl is None and nvd is None and stale is not None:
-            logger.warning("CVE providers unavailable; returning stale cache for %s", product)
-            return stale
-        entries = (circl or []) + (nvd or [])
+        if stale is not None and (circl is None or nvd is None):
+            logger.warning("A CVE provider was unavailable; retaining stale cache entries for %s", product)
+            entries = stale + (circl or []) + (nvd or [])
+        else:
+            entries = (circl or []) + (nvd or [])
         unique = {entry["cve_id"]: entry for entry in entries if entry.get("cve_id")}
         merged = list(unique.values())
         self._cache_results(product, version, merged)

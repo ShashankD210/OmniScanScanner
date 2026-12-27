@@ -90,6 +90,9 @@ def cmd_scan(args):
         console.print("[red]Scan failed. Re-run with --verbose for diagnostic details.[/red]")
         sys.exit(1)
 
+    if report.get("errors"):
+        console.print(f"[yellow][!] {len(report['errors'])} scan stage(s) reported errors; use --verbose for details.[/yellow]")
+
     if args.verify and report.get("web"):
         console.print("[yellow][!] Running live exploit verification on target sites...[/yellow]")
         verifier = ExploitVerifier(report["web"], timeout=args.request_timeout)

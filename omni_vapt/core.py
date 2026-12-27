@@ -22,7 +22,7 @@ class VaptCore:
         self.request_delay = request_delay
         self.max_paths = max_paths
         self.cve_db = cve_db or CVEDatabase()
-        self.report = {"network": [], "web": []}
+        self.report = {"network": [], "web": [], "errors": []}
 
     def _get_network_target(self):
         parsed = urlparse(self.target)
@@ -51,6 +51,7 @@ class VaptCore:
             nm.scan(network_target, arguments=f'-sV --top-ports {self.nmap_top_ports} --host-timeout 5m --max-retries 1 -T2')
         except Exception as exc:
             logger.exception("Nmap scan failed for %s", network_target)
+            self.report["errors"].append({"stage": "network_scan", "message": type(exc).__name__})
             return
         raw_services = []
         try:
@@ -64,6 +65,7 @@ class VaptCore:
                             raw_services.append((host, port, product, version))
         except Exception as exc:
             logger.exception("Unable to parse Nmap results for %s", network_target)
+            self.report["errors"].append({"stage": "network_scan_parse", "message": type(exc).__name__})
             return
 
         unique_services = {}
@@ -116,7 +118,8 @@ class VaptCore:
         try:
             paths = load_paths(self.wordlist, self.max_paths)
         except ValueError as exc:
-            console.print(f"[red][!] Invalid web wordlist: {exc}[/red]")
+            logger.warning("Invalid web wordlist: %s", exc)
+            self.report["errors"].append({"stage": "web_discovery_wordlist", "message": str(exc)})
             return
         for index, path in enumerate(paths):
             if index and self.request_delay:
@@ -153,6 +156,7 @@ class VaptCore:
                     })
             except Exception as exc:
                 logger.warning("Web discovery request failed for %s (%s)", url, type(exc).__name__)
+                self.report["errors"].append({"stage": "web_discovery", "target": url, "message": type(exc).__name__})
                 continue
 
     def web_security_headers(self):
@@ -181,6 +185,7 @@ class VaptCore:
             self.report['web'].append(result)
         except Exception as exc:
             logger.warning("Security-header check failed for %s (%s)", url, type(exc).__name__)
+            self.report["errors"].append({"stage": "web_security_headers", "target": url, "message": type(exc).__name__})
             self.report['web'].append({
                 'url': url,
                 'type': 'web_headers',
@@ -209,3 +214,5 @@ class VaptCore:
         console.print("\n[bold]--- VAPT FINAL SUMMARY ---[/bold]")
         console.print(f"Network Findings: {len(self.report['network'])}")
         console.print(f"Web Findings: {len(self.report['web'])}")
+        if self.report.get("errors"):
+            console.print(f"[yellow]Scan errors: {len(self.report['errors'])} (use --verbose for details)[/yellow]")
