@@ -1,2 +1,2 @@
-pyinstaller>=6.0
-auto-py-to-exe>=1.5.0
+pyinstaller>=6.22.3
+auto-py-to-exe>=2.50.1
