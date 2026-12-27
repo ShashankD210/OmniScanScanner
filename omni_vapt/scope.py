@@ -190,6 +190,7 @@ class _PinnedAdapter(HTTPAdapter):
 
     def __init__(self, pinned_ip):
         self.pinned_ip = str(pinned_ip)
+        self._pools = []
         super().__init__(max_retries=0)
 
     def get_connection(self, url, proxies=None):
@@ -197,13 +198,21 @@ class _PinnedAdapter(HTTPAdapter):
             raise ValueError("Proxy routing is not supported for DNS-pinned scan requests.")
         parsed = urlsplit(url)
         pool_type = _PinnedHTTPSPool if parsed.scheme == "https" else _PinnedHTTPPool
-        return pool_type(
+        pool = pool_type(
             host=parsed.hostname,
             port=parsed.port or (443 if parsed.scheme == "https" else 80),
             pinned_ip=self.pinned_ip,
             maxsize=1,
             block=True,
         )
+        self._pools.append(pool)
+        return pool
+
+    def close(self):
+        for pool in self._pools:
+            pool.close()
+        self._pools.clear()
+        super().close()
 
     def get_connection_with_tls_context(self, request, verify, proxies=None, cert=None):
         # Requests 2.32+ uses this hook; delegate to the pinned pool rather than PoolManager DNS.
