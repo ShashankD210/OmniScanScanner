@@ -244,7 +244,7 @@ def build_parser():
     scan.add_argument("--exploit-search", action="store_true", help="Search exploits via searchsploit")
     scan.add_argument("--cve-db", default="cve_database.db", help="Path to CVE database")
     scan.add_argument("--authorized", action="store_true", help="Confirm you have explicit permission to actively scan this target")
-    scan.add_argument("--allow-target", action="append", default=[], metavar="HOST|IP|CIDR", help="Restrict scans to an exact hostname/IP or CIDR (repeatable); CIDRs match literal IP targets only")
+    scan.add_argument("--allow-target", action="append", default=[], metavar="HOST|IP|CIDR", help="Restrict scans to exact hostnames/IPs or CIDRs (repeatable); hostname targets with private DNS answers also require matching CIDRs")
     scan.add_argument("--request-timeout", type=float, default=5, help="HTTP request timeout in seconds (1-30, default: 5)")
     scan.add_argument("--nmap-top-ports", type=int, choices=(100, 1000), default=100, help="Number of common TCP ports to scan (default: 100)")
     scan.add_argument("--wordlist", help="Optional newline-delimited web path wordlist")
