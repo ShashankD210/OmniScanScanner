@@ -18,7 +18,7 @@ def normalize_target(value):
     """Return a normalized HTTP(S) target URL and reject ambiguous input."""
     if not isinstance(value, str) or not value or value != value.strip():
         raise ValueError("Target must be a non-empty URL, IP address, or hostname without surrounding whitespace.")
-    if any(ch.isspace() for ch in value) or "\\\\" in value:
+    if any(ch.isspace() for ch in value) or "\\" in value:
         raise ValueError("Target must not contain whitespace or backslashes.")
     candidate = value if "://" in value else None
     if candidate is None:
