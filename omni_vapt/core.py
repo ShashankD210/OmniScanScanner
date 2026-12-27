@@ -6,7 +6,7 @@ from urllib.parse import urlparse
 from rich.console import Console
 
 from omni_vapt.cve import CVEDatabase
-from omni_vapt.scope import normalize_target
+from omni_vapt.scope import normalize_target, require_target_in_scope
 from omni_vapt.wordlist import load_paths
 
 console = Console()
