@@ -57,7 +57,7 @@ jobs:
           docker buildx build --pull --platform linux/amd64 --target runtime-minimal --tag omniscan:minimal --load .
           docker run --rm --entrypoint sh omniscan:minimal -ec '
             test "$(id -u)" -eq 10001
-            python -c "import importlib.util; assert importlib.util.find_spec(\\"omni_vapt\\") is not None"
+            command -v omni-vapt
             nmap --version
           '
           docker run --rm omniscan:minimal --help
