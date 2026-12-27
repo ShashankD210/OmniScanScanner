@@ -115,8 +115,8 @@ def resolve_target_addresses(target):
         return addresses
 
 
-def require_target_in_scope(target, allowlist):
-    """Require exact hostname/IP/CIDR authorization and reject unsafe DNS answers."""
+def validate_resolved_addresses(target, allowlist, addresses):
+    """Validate a concrete DNS answer set against the operator's scope policy."""
     if not allowlist:
         return
     host = urlsplit(normalize_target(target)).hostname.rstrip(".").lower()
@@ -135,7 +135,6 @@ def require_target_in_scope(target, allowlist):
         return
     if not host_match and not networks:
         raise PermissionError(f"Target {host!r} is outside the configured allowlist.")
-    addresses = resolve_target_addresses(target)
     if networks:
         if not all(any(addr.version == net.version and addr in net for net in networks) for addr in addresses):
             raise PermissionError(f"One or more resolved addresses for {host!r} are outside the configured CIDR allowlist.")
@@ -144,6 +143,14 @@ def require_target_in_scope(target, allowlist):
             f"Hostname {host!r} resolves to a non-public address. Add an explicit matching IP/CIDR "
             "allowlist entry as well as the hostname if this internal target is authorized."
         )
+
+
+def require_target_in_scope(target, allowlist):
+    """Resolve and validate exact hostname/IP/CIDR authorization."""
+    if not allowlist:
+        return
+    addresses = resolve_target_addresses(target)
+    validate_resolved_addresses(target, allowlist, addresses)
 
 
 class _PinnedHTTPConnection(HTTPConnection):
@@ -213,15 +220,8 @@ def pinned_get(url, timeout=5, allowlist=None, **kwargs):
     # Preserve the supplied path while using the canonical authority.
     raw = urlsplit(url)
     normalized_url = urlunsplit((base.scheme, base.netloc, raw.path or "/", raw.query, raw.fragment))
-    require_target_in_scope(normalized_url, allowlist or [])
     addresses = resolve_target_addresses(normalized_url)
-    if allowlist:
-        entries = validate_scope_allowlist(allowlist)
-        networks = [value for kind, value in entries if kind == "network"]
-        if networks and not all(any(addr.version == net.version and addr in net for net in networks) for addr in addresses):
-            raise PermissionError("A resolved target address is outside the configured CIDR allowlist.")
-        if not networks and not all(addr.is_global for addr in addresses):
-            raise PermissionError("Hostname resolves to a non-public address without an explicit CIDR allowlist.")
+    validate_resolved_addresses(normalized_url, allowlist or [], addresses)
     session = requests.Session()
     session.trust_env = False  # Environment proxies would bypass the validated destination pin.
     adapter = _PinnedAdapter(addresses[0])
