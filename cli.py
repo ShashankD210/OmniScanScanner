@@ -15,7 +15,7 @@ from omni_vapt.db import DBManager
 from omni_vapt.exploit import ExploitMatcher, ExploitVerifier
 from omni_vapt.report import ReportGenerator
 from omni_vapt.core import VaptCore
-from omni_vapt.scope import normalize_target, require_authorization
+from omni_vapt.scope import normalize_target, require_authorization, require_target_in_scope
 
 console = Console()
 logger = logging.getLogger(__name__)
@@ -63,6 +63,7 @@ def cmd_scan(args):
     try:
         require_authorization(args.authorized)
         target = normalize_target(target)
+        require_target_in_scope(target, args.allow_target)
     except (PermissionError, ValueError) as exc:
         console.print(f"[red]{exc}[/red]")
         sys.exit(2)
@@ -82,7 +83,7 @@ def cmd_scan(args):
     cve_db = CVEDatabase(args.cve_db)
     console.print(f"[cyan][*][/cyan] Using CVE database: [bold]{args.cve_db}[/bold]")
 
-    vapt = VaptCore(target, cve_db, request_timeout=args.request_timeout, nmap_top_ports=args.nmap_top_ports, wordlist=args.wordlist, request_delay=args.request_delay, max_paths=args.max_paths)
+    vapt = VaptCore(target, cve_db, request_timeout=args.request_timeout, nmap_top_ports=args.nmap_top_ports, wordlist=args.wordlist, request_delay=args.request_delay, max_paths=args.max_paths, allowed_targets=args.allow_target)
     try:
         report = vapt.run_full_audit()
     except Exception:
@@ -243,6 +244,7 @@ def build_parser():
     scan.add_argument("--exploit-search", action="store_true", help="Search exploits via searchsploit")
     scan.add_argument("--cve-db", default="cve_database.db", help="Path to CVE database")
     scan.add_argument("--authorized", action="store_true", help="Confirm you have explicit permission to actively scan this target")
+    scan.add_argument("--allow-target", action="append", default=[], metavar="HOST|IP|CIDR", help="Restrict scans to an exact hostname/IP or CIDR (repeatable); CIDRs match literal IP targets only")
     scan.add_argument("--request-timeout", type=float, default=5, help="HTTP request timeout in seconds (1-30, default: 5)")
     scan.add_argument("--nmap-top-ports", type=int, choices=(100, 1000), default=100, help="Number of common TCP ports to scan (default: 100)")
     scan.add_argument("--wordlist", help="Optional newline-delimited web path wordlist")
