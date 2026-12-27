@@ -19,7 +19,6 @@ echo "[*] Building standalone Linux binary with PyInstaller..."
 
 ARGS=(
     --onefile
-    --windowed
     --name "$APP_NAME"
     --distpath "$DIST_DIR/linux"
     --workpath build/linux
@@ -27,7 +26,7 @@ ARGS=(
     "$LAUNCHER"
 )
 
-"$VENV_PYTHON" -m PyInstaller "${ARGS[@]}"
+"$VENV_PYTHON" -m PyInstaller "${ARGS[@]}]"
 
 if [ -f "$DIST_DIR/linux/$APP_NAME" ]; then
     chmod +x "$DIST_DIR/linux/$APP_NAME"
