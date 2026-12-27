@@ -75,12 +75,14 @@ python -m compileall -q cli.py omni_vapt tests
 pip-audit -r requirements.txt
 ```
 
-CI runs on Python 3.11 and 3.12. A weekly GitHub Actions workflow audits runtime dependencies. The Dockerfile provides a reproducible Python 3.11 environment:
+CI runs on Python 3.11 and 3.12. A weekly GitHub Actions workflow audits runtime and development dependencies. The multi-stage Dockerfile builds the application wheel in a builder stage and keeps packaging/build tooling out of the final Python 3.11 runtime image. Build and run the production runtime target:
 
 ```bash
-docker build -t omniscan .
+docker build --pull --target runtime -t omniscan .
 docker run --rm omniscan --help
 ```
+
+The container includes Nmap and the core Python runtime dependencies only; optional integrations and development tools are not installed in the production image. Use a source installation with the relevant extras when you need those integrations.
 
 ## Releases
 
@@ -105,7 +107,7 @@ Output: `dist/linux/omni-scan`.
 
 ## Additional security and performance checks
 
-- CI builds the development container and scans it with a SHA-pinned Trivy action. High and critical image findings with available fixes fail the container-security job.
+- CI builds and smoke-tests the production runtime container, verifies that setuptools/build tooling is absent, and scans the flattened runtime filesystem with a SHA-pinned Trivy action. High and critical image findings with available fixes fail the container-security job; unfixed findings are reported by policy but do not currently fail the gate.
 - The release workflow publishes SHA-256 checksums, build-provenance attestations, and a signed SBOM attestation for the source and wheel distributions.
 - Verify a downloaded release distribution with `sha256sum -c SHA256SUMS.txt` and verify its provenance with `gh attestation verify <artifact> -R ShashankD210/OmniScanScanner`.
 - Run the repeatable SQLite workload benchmark locally with `python scripts/benchmark_db.py --scans 500`. CI runs the same performance smoke workload to catch functional and gross query regressions.
