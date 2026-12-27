@@ -96,7 +96,7 @@ def cmd_scan(args):
 
     if args.verify and report.get("web"):
         console.print("[yellow][!] Running live exploit verification on target sites...[/yellow]")
-        verifier = ExploitVerifier(report["web"], timeout=args.request_timeout)
+        verifier = ExploitVerifier(report["web"], timeout=args.request_timeout, allowed_targets=args.allow_target)
         verifier.run_checks()
 
     if args.exploit_search and report.get("network"):
