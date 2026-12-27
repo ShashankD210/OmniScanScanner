@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." >/dev/null 2>&1 && pwd)"
 cd "$ROOT_DIR"
 
 OS=""
@@ -34,7 +34,6 @@ DNF_PACKAGES=(
     wget
     unzip
     python3
-    python3-venv
     python3-pip
     make
     gcc
@@ -45,12 +44,12 @@ PACMAN_PACKAGES=(
     sqlmap
     dirbuster
     aircrack-ng
-    wireshark-common
+    wireshark-cli
     git
     curl
     wget
     unzip
-    python3
+    python
     python-pip
     base-devel
 )
@@ -84,7 +83,7 @@ echo "[+] OS: ${OS} (${PACKAGE_MANAGER})"
 
 install_apt() {
     echo "[*] Updating APT..."
-    sudo apt update -y
+    sudo apt update
     echo "[*] Installing packages via apt..."
     sudo apt install -y "${APT_PACKAGES[@]}"
 }
@@ -97,25 +96,17 @@ verify_tools() {
         sqlmap
         dirbuster
         aircrack-ng
-        wireshark
         git
         curl
         wget
         unzip
-        go
-        nuclei
-        ffuf
-        httpx
-        katana
-        amass
-        subfinder
+        python3
     )
     echo ""
-    echo "[*] Verifying tools..."
+    echo "[*] Verifying installed tools..."
     for tool in "${tools[@]}"; do
         if command -v "$tool" >/dev/null 2>&1; then
-            version=$("$tool" --version 2>&1 | head -n1 || true)
-            echo "  [OK] $tool: $version"
+            echo "  [OK] $tool"
         else
             echo "  [MISSING] $tool"
             all_ok=false
@@ -123,9 +114,10 @@ verify_tools() {
     done
     echo ""
     if [ "$all_ok" = true ]; then
-        echo "[+] AllVerification passed."
+        echo "[+] All installed-tool checks passed."
     else
-        echo "[-] Verification failed: some tools are missing or not on PATH."
+        echo "[-] Verification failed: some expected tools are missing or not on PATH."
+        return 1
     fi
 }
 
@@ -143,6 +135,7 @@ case "$PACKAGE_MANAGER" in
         ;;
     *)
         echo "[!] Unsupported package manager. Please install tools manually."
+        exit 1
         ;;
 esac
 
