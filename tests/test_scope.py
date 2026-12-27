@@ -75,7 +75,12 @@ class TargetValidationTests(unittest.TestCase):
             with self.assertRaises(PermissionError):
                 require_target_in_scope("https://example.com", ["example.com"])
 
-    def test_hostname_and_cidr_allowlist_checks_every_dns_answer(self):
+
+    def test_hostname_allowlist_rejects_multicast_dns_answer(self):
+        with patch("omni_vapt.scope.resolve_target_addresses", return_value=[ipaddress.ip_address("224.0.0.1")]):
+            with self.assertRaises(PermissionError):
+                require_target_in_scope("https://example.com", ["example.com"])
+\n    def test_hostname_and_cidr_allowlist_checks_every_dns_answer(self):
         with patch("omni_vapt.scope.resolve_target_addresses", return_value=[ipaddress.ip_address("10.0.0.5"), ipaddress.ip_address("10.0.1.5")]):
             require_target_in_scope("https://internal.example", ["internal.example", "10.0.0.0/16"])
         with patch("omni_vapt.scope.resolve_target_addresses", return_value=[ipaddress.ip_address("10.0.0.5"), ipaddress.ip_address("192.168.1.8")]):
