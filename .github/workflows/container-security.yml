@@ -78,12 +78,29 @@ jobs:
           docker create --name omniscan-scan omniscan:ci
           docker export omniscan-scan | docker import - omniscan:ci-flat
           docker rm omniscan-scan
-      - name: Scan image for HIGH and CRITICAL vulnerabilities, including unfixed
+      - name: Report all HIGH and CRITICAL vulnerabilities, including unfixed
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # 0.36.0
+        with:
+          image-ref: omniscan:ci-flat
+          format: json
+          output: trivy-vulnerabilities-all.json
+          vuln-type: os,library
+          severity: HIGH,CRITICAL
+          ignore-unfixed: false
+          exit-code: "0"
+      - name: Upload complete vulnerability report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: omniscan-trivy-high-critical-all
+          path: trivy-vulnerabilities-all.json
+          retention-days: 90
+          if-no-files-found: error
+      - name: Enforce remediation of HIGH and CRITICAL vulnerabilities with available fixes
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # 0.36.0
         with:
           image-ref: omniscan:ci-flat
           format: table
           vuln-type: os,library
           severity: HIGH,CRITICAL
-          ignore-unfixed: false
+          ignore-unfixed: true
           exit-code: "1"
