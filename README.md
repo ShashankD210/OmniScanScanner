@@ -107,7 +107,7 @@ Output: `dist/linux/omni-scan`.
 
 ## Additional security and performance checks
 
-- CI builds and smoke-tests the production runtime container, verifies that setuptools/build tooling is absent, and scans the flattened runtime filesystem with a SHA-pinned Trivy action. High and critical image findings with available fixes fail the container-security job; unfixed findings are reported by policy but do not currently fail the gate.
+- CI builds and smoke-tests the production runtime container, verifies that setuptools/build tooling is absent, and scans the flattened runtime filesystem with a SHA-pinned Trivy action. High and critical image findings with available fixes fail the container-security job; unfixed vulnerabilities are excluded from this failure gate (`ignore-unfixed: true`).
 - The release workflow publishes SHA-256 checksums, build-provenance attestations, and a signed SBOM attestation for the source and wheel distributions.
 - Verify a downloaded release distribution with `sha256sum -c SHA256SUMS.txt` and verify its provenance with `gh attestation verify <artifact> -R ShashankD210/OmniScanScanner`.
 - Run the repeatable SQLite workload benchmark locally with `python scripts/benchmark_db.py --scans 500`. CI runs the same performance smoke workload to catch functional and gross query regressions.
