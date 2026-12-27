@@ -11,8 +11,13 @@ on:
 
 permissions: {}
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   audit:
+    name: Audit Python dependencies
     runs-on: ubuntu-latest
     permissions:
       contents: read
