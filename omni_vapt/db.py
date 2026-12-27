@@ -7,6 +7,8 @@ from urllib.parse import urlsplit
 
 
 class DBManager:
+    SCHEMA_VERSION = 1
+
     def __init__(self, path="vapt_vault.db"):
         self.path = path
         self.init_db()
@@ -57,6 +59,13 @@ class DBManager:
                 cve_id TEXT, first_seen TEXT NOT NULL, last_seen TEXT NOT NULL)""")
             self._ensure_column(conn, "findings", "cve_references", "TEXT")
             self._ensure_column(conn, "scans", "summary", "TEXT")
+            current_version = conn.execute("PRAGMA user_version").fetchone()[0]
+            if current_version > self.SCHEMA_VERSION:
+                raise RuntimeError(
+                    f"Database schema version {current_version} is newer than supported "
+                    f"version {self.SCHEMA_VERSION}."
+                )
+            conn.execute(f"PRAGMA user_version = {self.SCHEMA_VERSION}")
 
     @staticmethod
     def _ensure_column(conn, table, column, definition):

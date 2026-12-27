@@ -1,0 +1,20 @@
+FROM python:3.11-slim-bookworm
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends nmap gcc \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+COPY pyproject.toml README.md ./
+COPY cli.py ./
+COPY omni_vapt ./omni_vapt
+RUN python -m pip install --upgrade pip \
+    && python -m pip install -e ".[dev]"
+
+COPY tests ./tests
+ENTRYPOINT ["omni-vapt"]
+CMD ["--help"]

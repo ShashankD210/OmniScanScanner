@@ -1,3 +1,4 @@
+import logging
 import threading
 import time
 from urllib.parse import urlparse
@@ -5,28 +6,29 @@ from urllib.parse import urlparse
 from rich.console import Console
 
 from omni_vapt.cve import CVEDatabase
-from omni_vapt.scope import normalize_target
+from omni_vapt.scope import normalize_target, pinned_get, require_target_in_scope, resolve_target_addresses
 from omni_vapt.wordlist import load_paths
 
 console = Console()
+logger = logging.getLogger(__name__)
 
 
 class VaptCore:
-    def __init__(self, target, cve_db=None, request_timeout=5, nmap_top_ports=100, wordlist=None, request_delay=0.25, max_paths=100):
+    def __init__(self, target, cve_db=None, request_timeout=5, nmap_top_ports=100, wordlist=None, request_delay=0.25, max_paths=100, allowed_targets=None):
         self.target = normalize_target(target)
+        self.allowed_targets = list(allowed_targets or [])
+        require_target_in_scope(self.target, self.allowed_targets)
+        self.resolved_target_ips = [str(address) for address in resolve_target_addresses(self.target)]
         self.request_timeout = request_timeout
         self.nmap_top_ports = nmap_top_ports
         self.wordlist = wordlist
         self.request_delay = request_delay
         self.max_paths = max_paths
         self.cve_db = cve_db or CVEDatabase()
-        self.report = {"network": [], "web": []}
+        self.report = {"network": [], "web": [], "errors": []}
 
     def _get_network_target(self):
-        parsed = urlparse(self.target)
-        if parsed.hostname:
-            return parsed.hostname
-        return self.target.strip()
+        return ",".join(self.resolved_target_ips)
 
     def _normalize_target_url(self):
         target = self.target.strip()
@@ -48,7 +50,8 @@ class VaptCore:
             nm = nmap.PortScanner()
             nm.scan(network_target, arguments=f'-sV --top-ports {self.nmap_top_ports} --host-timeout 5m --max-retries 1 -T2')
         except Exception as exc:
-            console.print(f"[red][!] nmap scan failed for {network_target}: {exc}[/red]")
+            logger.exception("Nmap scan failed for %s", network_target)
+            self.report["errors"].append({"stage": "network_scan", "message": type(exc).__name__})
             return
         raw_services = []
         try:
@@ -61,7 +64,8 @@ class VaptCore:
                         if product:
                             raw_services.append((host, port, product, version))
         except Exception as exc:
-            console.print(f"[red][!] Error parsing nmap results: {exc}[/red]")
+            logger.exception("Unable to parse Nmap results for %s", network_target)
+            self.report["errors"].append({"stage": "network_scan_parse", "message": type(exc).__name__})
             return
 
         unique_services = {}
@@ -78,7 +82,7 @@ class VaptCore:
                 cve_cache[(product, version)] = cves
                 time.sleep(0.5)
             except Exception as exc:
-                console.print(f"[yellow][!] CVE lookup failed for {product} {version}: {exc}[/yellow]")
+                logger.warning("CVE lookup failed for %s %s: %s", product, version, type(exc).__name__)
                 cve_cache[(product, version)] = []
 
         for (product, version), host_ports in unique_services.items():
@@ -114,25 +118,21 @@ class VaptCore:
         try:
             paths = load_paths(self.wordlist, self.max_paths)
         except ValueError as exc:
-            console.print(f"[red][!] Invalid web wordlist: {exc}[/red]")
+            logger.warning("Invalid web wordlist: %s", exc)
+            self.report["errors"].append({"stage": "web_discovery_wordlist", "message": str(exc)})
             return
         for index, path in enumerate(paths):
             if index and self.request_delay:
                 time.sleep(self.request_delay)
             url = f"{base_url.rstrip('/')}/{path}"
             try:
-                import requests
-                res = requests.get(
-                    url,
-                    timeout=self.request_timeout,
-                    allow_redirects=False,
-                    stream=True,
+                with pinned_get(
+                    url, timeout=self.request_timeout, allowlist=self.allowed_targets,
                     headers={"User-Agent": "OmniScan/authorized-assessment"},
-                )
-                status_code = res.status_code
-                content_type = res.headers.get("Content-Type", "unknown")
-                content_length = res.headers.get("Content-Length", "unknown")
-                res.close()
+                ) as res:
+                    status_code = res.status_code
+                    content_type = res.headers.get("Content-Type", "unknown")
+                    content_length = res.headers.get("Content-Length", "unknown")
                 if status_code in {200, 401, 403}:
                     accessible = status_code == 200
                     self.report["web"].append({
@@ -149,16 +149,20 @@ class VaptCore:
                         ),
                         "severity": "medium" if accessible else "info",
                     })
-            except Exception:
+            except Exception as exc:
+                logger.warning("Web discovery request failed for %s (%s)", url, type(exc).__name__)
+                self.report["errors"].append({"stage": "web_discovery", "target": url, "message": type(exc).__name__})
                 continue
 
     def web_security_headers(self):
         console.print(f"[cyan][*][/cyan] Checking web security headers on [bold]{self.target}[/bold]...")
         url = self._normalize_target_url()
         try:
-            import requests
-            response = requests.get(url, timeout=self.request_timeout, allow_redirects=False)
-            headers = response.headers
+            with pinned_get(
+                url, timeout=self.request_timeout, allowlist=self.allowed_targets,
+                headers={"User-Agent": "OmniScan/authorized-assessment"},
+            ) as response:
+                headers = response.headers
             missing = [h for h in ["X-Frame-Options", "Content-Security-Policy", "Strict-Transport-Security", "X-Content-Type-Options"] if h not in headers]
             result = {
                 'url': url,
@@ -173,6 +177,8 @@ class VaptCore:
             }
             self.report['web'].append(result)
         except Exception as exc:
+            logger.warning("Security-header check failed for %s (%s)", url, type(exc).__name__)
+            self.report["errors"].append({"stage": "web_security_headers", "target": url, "message": type(exc).__name__})
             self.report['web'].append({
                 'url': url,
                 'type': 'web_headers',
@@ -201,3 +207,5 @@ class VaptCore:
         console.print("\n[bold]--- VAPT FINAL SUMMARY ---[/bold]")
         console.print(f"Network Findings: {len(self.report['network'])}")
         console.print(f"Web Findings: {len(self.report['web'])}")
+        if self.report.get("errors"):
+            console.print(f"[yellow]Scan errors: {len(self.report['errors'])} (use --verbose for details)[/yellow]")

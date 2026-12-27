@@ -1,10 +1,11 @@
-# Python bytecode and test caches
+# Python bytecode, test caches, and coverage
 __pycache__/
 *.py[cod]
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
 .coverage
+.coverage.*
 htmlcov/
 
 # Virtual environments and packaging output
@@ -30,3 +31,7 @@ final_report.odt
 .env
 .env.*
 !.env.example
+
+# Docker/local development artifacts
+*.log
+.DS_Store

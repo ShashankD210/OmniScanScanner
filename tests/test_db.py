@@ -50,6 +50,11 @@ class EnterpriseDatabaseTests(unittest.TestCase):
         conn.close()
         migrated = DBManager(str(legacy_path))
         self.assertEqual(migrated.list_scans(), [])
+        with migrated._connect() as migrated_conn:
+            self.assertEqual(migrated_conn.execute("PRAGMA user_version").fetchone()[0], DBManager.SCHEMA_VERSION)
+        DBManager(str(legacy_path))  # Migration is idempotent.
+        with migrated._connect() as migrated_conn:
+            self.assertEqual(migrated_conn.execute("PRAGMA user_version").fetchone()[0], DBManager.SCHEMA_VERSION)
 
 
 if __name__ == "__main__":
