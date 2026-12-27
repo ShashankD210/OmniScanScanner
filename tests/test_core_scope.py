@@ -1,3 +1,4 @@
+import ipaddress
 import unittest
 from unittest.mock import MagicMock, patch
 
@@ -11,7 +12,7 @@ class ScanRequestScopeTests(unittest.TestCase):
         response.headers = {"Content-Type": "text/plain", "Content-Length": "0"}
         context = MagicMock()
         context.__enter__.return_value = response
-        with patch("omni_vapt.core.resolve_target_addresses", return_value=["203.0.113.8"]), patch(
+        with patch("omni_vapt.core.resolve_target_addresses", return_value=[ipaddress.ip_address("203.0.113.8")]), patch(
             "omni_vapt.core.load_paths", return_value=["health/check"]
         ), patch("omni_vapt.core.pinned_get", return_value=context) as request:
             scanner = VaptCore("https://example.test/a", cve_db=object(), request_delay=0)
@@ -36,7 +37,7 @@ class ScanRequestScopeTests(unittest.TestCase):
         context.__exit__.assert_called_once()
 
     def test_scanner_constructor_rejects_hostname_outside_resolved_cidr(self):
-        with patch("omni_vapt.core.resolve_target_addresses", return_value=["192.0.2.8"]), patch("omni_vapt.scope.resolve_target_addresses", return_value=["192.0.2.8"]):
+        with patch("omni_vapt.core.resolve_target_addresses", return_value=[ipaddress.ip_address("192.0.2.8")]), patch("omni_vapt.scope.resolve_target_addresses", return_value=["192.0.2.8"]):
             with self.assertRaises(PermissionError):
                 VaptCore(
                     "https://example.test", cve_db=object(),
