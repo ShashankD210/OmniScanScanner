@@ -81,8 +81,11 @@ class TargetValidationTests(unittest.TestCase):
         require_target_in_scope("192.0.2.12", ["192.0.2.0/24"])
         with self.assertRaises(PermissionError):
             require_target_in_scope("192.0.3.12", ["192.0.2.0/24"])
-        with self.assertRaises(PermissionError):
+        with patch("omni_vapt.scope.resolve_target_addresses", return_value=[ipaddress.ip_address("192.0.2.25")]):
             require_target_in_scope("scanner.example.com", ["192.0.2.0/24"])
+        with patch("omni_vapt.scope.resolve_target_addresses", return_value=[ipaddress.ip_address("192.0.3.25")]):
+            with self.assertRaises(PermissionError):
+                require_target_in_scope("scanner.example.com", ["192.0.2.0/24"])
 
     def test_allowlist_rejects_invalid_entries(self):
         for entry in ("", "bad host", "https://example.com"):
