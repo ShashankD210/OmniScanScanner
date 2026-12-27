@@ -26,7 +26,7 @@ ARGS=(
     "$LAUNCHER"
 )
 
-"$VENV_PYTHON" -m PyInstaller "${ARGS[@]}]"
+"$VENV_PYTHON" -m PyInstaller "${ARGS[@]}"
 
 if [ -f "$DIST_DIR/linux/$APP_NAME" ]; then
     chmod +x "$DIST_DIR/linux/$APP_NAME"
