@@ -14,8 +14,10 @@ logger = logging.getLogger(__name__)
 
 
 class VaptCore:
-    def __init__(self, target, cve_db=None, request_timeout=5, nmap_top_ports=100, wordlist=None, request_delay=0.25, max_paths=100):
+    def __init__(self, target, cve_db=None, request_timeout=5, nmap_top_ports=100, wordlist=None, request_delay=0.25, max_paths=100, allowed_targets=None):
         self.target = normalize_target(target)
+        self.allowed_targets = list(allowed_targets or [])
+        require_target_in_scope(self.target, self.allowed_targets)
         self.request_timeout = request_timeout
         self.nmap_top_ports = nmap_top_ports
         self.wordlist = wordlist
