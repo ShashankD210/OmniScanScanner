@@ -118,4 +118,4 @@ Scan comparison currently matches findings using their type, title, CVE identifi
 ./scripts/build_linux.sh
 ```
 
-Output: `dist/linux/omni_scan`
+Output: `dist/linux/omni-scan`
