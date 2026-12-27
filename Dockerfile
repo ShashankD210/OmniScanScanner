@@ -12,7 +12,7 @@ WORKDIR /app
 COPY pyproject.toml README.md ./
 COPY cli.py ./
 COPY omni_vapt ./omni_vapt
-RUN python -m pip install --upgrade pip \
+RUN python -m pip install --upgrade pip "setuptools>=78.1.1" "wheel>=0.46.2" "jaraco.context>=6.1.0" \
     && python -m pip install -e ".[dev]"
 
 COPY tests ./tests
