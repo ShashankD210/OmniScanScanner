@@ -25,7 +25,7 @@ jobs:
         run: |
           docker buildx build --pull --no-cache --platform linux/amd64 --target runtime \
             --tag omniscan:ci \
-            --tag ghcr.io/${{ github.repository }}:ci-${{ github.sha }} \
+            --tag ghcr.io/shashankd210/omniscanscanner:ci-${{ github.sha }} \
             --load --metadata-file /tmp/omniscan-image-metadata.json .
           digest=$(jq -r '."containerimage.digest" // empty' /tmp/omniscan-image-metadata.json)
           test -n "$digest"
@@ -46,7 +46,7 @@ jobs:
       - name: Generate SBOM for production runtime image
         uses: anchore/sbom-action@f8bdd1d8ac5e901a77a92f111440fdb1b593736b # v0.20.6
         with:
-          image: ghcr.io/${{ github.repository }}:ci-${{ github.sha }}
+          image: ghcr.io/shashankd210/omniscanscanner:ci-${{ github.sha }}
           format: cyclonedx-json
           output-file: omniscan-runtime.sbom.json
           syft-version: v1.58.0
@@ -62,7 +62,7 @@ jobs:
       - name: Attest production image SBOM
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-name: ghcr.io/${{ github.repository }}:ci-${{ github.sha }}
+          subject-name: ghcr.io/shashankd210/omniscanscanner:ci-${{ github.sha }}
           subject-digest: ${{ env.IMAGE_DIGEST }}
           sbom-path: omniscan-runtime.sbom.json
       - name: Flatten effective runtime filesystem for vulnerability scanning
