@@ -52,4 +52,6 @@ CMD ["--help"]
 # Debian runtime, Python ABI, Nmap, shared libraries, and non-root user intact.
 # CI verifies CLI and Nmap compatibility before this target is considered.
 FROM runtime AS runtime-minimal
+USER root
 RUN rm -rf /usr/share/doc /usr/share/man /usr/share/info
+USER 10001:10001
