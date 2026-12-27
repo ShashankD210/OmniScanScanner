@@ -13,6 +13,8 @@ on:
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 jobs:
   release:
@@ -43,6 +45,13 @@ jobs:
         run: |
           cd dist
           sha256sum *.whl *.tar.gz sbom.json > SHA256SUMS.txt
+      - name: Attest build artifacts
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            dist/*.whl
+            dist/*.tar.gz
+            dist/sbom.json
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
