@@ -12,7 +12,9 @@ WORKDIR /app
 COPY pyproject.toml README.md ./
 COPY cli.py ./
 COPY omni_vapt ./omni_vapt
-RUN python -m pip install --upgrade pip "setuptools>=78.1.1" "wheel>=0.46.2" "jaraco.context>=6.1.0" \
+RUN find /usr/local/lib/python3.11/site-packages -maxdepth 1 -type d \
+      \( -name setuptools -o -name 'setuptools-*.dist-info' \) -exec rm -rf {} + \
+    && python -m pip install --upgrade pip "setuptools>=84.1.0" "wheel>=0.46.2" "jaraco.context>=6.1.0" \
     && python -m pip install -e ".[dev]"
 
 COPY tests ./tests
