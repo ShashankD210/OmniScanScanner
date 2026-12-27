@@ -11,7 +11,7 @@ name = "omni_vapt"
 version = "1.0.0"
 description = "All-in-One Vulnerability Assessment Scanner"
 readme = "README.md"
-license = {text = "MIT"}
+license = "MIT"
 requires-python = ">=3.11"
 dependencies = ["python-nmap>=0.7.1", "requests>=2.32.4", "rich>=13.9", "jinja2>=3.1.6"]
 
