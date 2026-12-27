@@ -102,3 +102,11 @@ Generated databases, reports, Python caches, and build outputs are excluded from
 ```
 
 Output: `dist/linux/omni-scan`.
+
+## Additional security and performance checks
+
+- CI builds the development container and scans it with a SHA-pinned Trivy action. High and critical image findings with available fixes fail the container-security job.
+- The release workflow publishes SHA-256 checksums, build-provenance attestations, and a signed SBOM attestation for the source and wheel distributions.
+- Verify a downloaded release distribution with `sha256sum -c SHA256SUMS.txt` and verify its provenance with `gh attestation verify <artifact> -R ShashankD210/OmniScanScanner`.
+- Run the repeatable SQLite workload benchmark locally with `python scripts/benchmark_db.py --scans 500`. CI runs the same performance smoke workload to catch functional and gross query regressions.
+- Hostname allowlists are exact matches. The scanner resolves A/AAAA records, checks all answers against explicit CIDRs (or rejects non-public addresses without a CIDR), and pins web and Nmap connections to a validated IP. Automatic redirects and environment proxy routing are disabled for these requests.
