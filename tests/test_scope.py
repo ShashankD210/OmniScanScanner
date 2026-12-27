@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 
 from omni_vapt.scope import normalize_target, require_authorization, require_target_in_scope, validate_scope_allowlist
 from omni_vapt.wordlist import validate_path
@@ -58,9 +59,22 @@ class TargetValidationTests(unittest.TestCase):
 
 
     def test_exact_hostname_allowlist(self):
-        require_target_in_scope("https://Example.COM/path", ["example.com"])
-        with self.assertRaises(PermissionError):
-            require_target_in_scope("https://sub.example.com", ["example.com"])
+        with patch("omni_vapt.scope.resolve_target_addresses", return_value=["8.8.8.8"]):
+            require_target_in_scope("https://Example.COM/path", ["example.com"])
+            with self.assertRaises(PermissionError):
+                require_target_in_scope("https://sub.example.com", ["example.com"])
+
+    def test_hostname_allowlist_rejects_private_dns_answer_without_cidr(self):
+        with patch("omni_vapt.scope.resolve_target_addresses", return_value=["10.0.0.5"]):
+            with self.assertRaises(PermissionError):
+                require_target_in_scope("https://example.com", ["example.com"])
+
+    def test_hostname_and_cidr_allowlist_checks_every_dns_answer(self):
+        with patch("omni_vapt.scope.resolve_target_addresses", return_value=["10.0.0.5", "10.0.1.5"]):
+            require_target_in_scope("https://internal.example", ["internal.example", "10.0.0.0/16"])
+        with patch("omni_vapt.scope.resolve_target_addresses", return_value=["10.0.0.5", "192.168.1.8"]):
+            with self.assertRaises(PermissionError):
+                require_target_in_scope("https://internal.example", ["internal.example", "10.0.0.0/16"])
 
     def test_cidr_allowlist_matches_literal_ip_only(self):
         require_target_in_scope("192.0.2.12", ["192.0.2.0/24"])
