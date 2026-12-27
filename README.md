@@ -82,7 +82,7 @@ docker build --pull --target runtime -t omniscan .
 docker run --rm omniscan --help
 ```
 
-The container includes Nmap and the core Python runtime dependencies only; optional integrations and development tools are not installed in the production image. An experimental `runtime-minimal` target removes documentation payloads while retaining the same Debian/Python ABI and Nmap runtime. CI verifies the non-root UID, Python application import, CLI, Nmap, and a smaller image size before this target is considered for production. The default `runtime` target remains the production image until the experimental target passes CI and is deliberately adopted. Use a source installation with the relevant extras when you need those integrations.
+The container includes Nmap and the core Python runtime dependencies only; optional integrations and development tools are not installed in the production image. An experimental `runtime-minimal` target removes documentation payloads while retaining the same Debian/Python ABI and Nmap runtime. CI verifies the non-root UID, CLI entry point, Nmap, and a smaller filesystem footprint before this target is considered for production. The default `runtime` target remains the production image until the experimental target passes CI and is deliberately adopted. Use a source installation with the relevant extras when you need those integrations.
 
 ## Releases
 
