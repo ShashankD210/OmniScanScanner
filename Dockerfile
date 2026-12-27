@@ -29,7 +29,7 @@ RUN apt-get update \
     && if dpkg-query -W -f='${db:Status-Status}' python3-setuptools 2>/dev/null | grep -qx installed; then apt-get purge -y python3-setuptools; fi \
     && rm -rf /var/lib/apt/lists/* \
     && find /usr/local/lib/python3.11/site-packages -type d \
-       \( -name setuptools -o -name 'setuptools-*.dist-info' -o -name 'setuptools-*.egg-info' \\) -prune -exec rm -rf {} + \
+       \( -name setuptools -o -name 'setuptools-*.dist-info' -o -name 'setuptools-*.egg-info' \) -prune -exec rm -rf {} + \
     && groupadd --gid 10001 omniscan \
     && useradd --uid 10001 --gid 10001 --create-home --home-dir /home/omniscan --shell /usr/sbin/nologin omniscan \
     && mkdir -p /app \
