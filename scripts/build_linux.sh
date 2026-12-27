@@ -19,7 +19,6 @@ echo "[*] Building standalone Linux binary with PyInstaller..."
 
 ARGS=(
     --onefile
-    --windowed
     --name "$APP_NAME"
     --distpath "$DIST_DIR/linux"
     --workpath build/linux
